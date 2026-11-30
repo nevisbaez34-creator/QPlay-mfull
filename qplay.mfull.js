@@ -1,5 +1,5 @@
 /**
- * QPlay.js v7.7.0-MFULL - Librería Multimedia Agnóstica Universal y Avanzada
+ * QPlay.js v7.7.0 Second Edition - Librería Multimedia Agnóstica Universal y Avanzada
  * Soporte integrado para HLS, DASH, MP4, RTMP, RTSP y flujos de red avanzados.
  * Inyección autónoma de marca de agua en la esquina superior izquierda.
  * Envío P2P entre dispositivos mediante PeerJS 1.5.5 (jsDelivr).
@@ -16,7 +16,7 @@ class QPlayError extends Error {
 }
 
 class QPlay {
-  static get version() { return '7.7.0-MFULL'; }
+  static get version() { return '7.7.0 Second Edition'; }
 
   constructor(container, options = {}) {
     this.container = typeof container === 'string' ? document.querySelector(container) : container;
