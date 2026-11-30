@@ -48,7 +48,8 @@ class QPlay {
 
     this.playlist = [];
     this.currentIndex = -1;
-    this.repeatMode = 'off';
+    this.shuffleEnabled = false;
+    this.repeatMode = 'none'; // 'none' | 'all' | 'one'
 
     this.audioCtx = null;
     this.audioSourceNode = null;
@@ -124,7 +125,7 @@ class QPlay {
 
     const badge = document.createElement('div');
     badge.className = 'qplay-auto-watermark';
-    badge.innerHTML = `QPlay <span>v7.7.0 MFULL Second Edition</span>`;
+    badge.innerHTML = `QPlay <span>v7.7.0 Second Edition </span>`;
     this.container.appendChild(badge);
   }
 
@@ -175,6 +176,7 @@ class QPlay {
   async load(source, forcedMime = '', _corsRetry = false) {
     this._cleanupMediaOnly();
     const id = this._loadId;
+    this._emit('loading', { source });
 
     let mediaUrl = '';
     let mimeType = forcedMime;
@@ -192,8 +194,9 @@ class QPlay {
         hint = resolvedSource.name || '';
         mimeType = mimeType || resolvedSource.type || '';
       } else if (typeof resolvedSource === 'string') {
-        mediaUrl = resolvedSource;
-        hint = resolvedSource;
+        mediaUrl = resolvedSource.trim();
+        if (!mediaUrl) throw new QPlayError('EMPTY_URL', '[QPlay] La URL está vacía.');
+        hint = mediaUrl;
         mimeType = mimeType || await this._sniffUrl(mediaUrl);
       } else {
         throw new QPlayError('INVALID_SOURCE', '[QPlay] Fuente no válida.');
@@ -228,9 +231,11 @@ class QPlay {
       if (!element || id !== this._loadId) return null;
 
       this._bindEvents(element, source, forcedMime, _corsRetry, effectiveCrossOrigin);
-      if (effectiveCrossOrigin !== null) {
+      if (effectiveCrossOrigin !== null && element instanceof HTMLMediaElement) {
         this._initEqualizer(element);
       }
+
+      this._emit('loaded', { index: this.currentIndex, element, category });
 
       this._broadcastPeerState({
         action: 'load',
@@ -269,13 +274,16 @@ class QPlay {
     const opt = { signal: ac.signal };
 
     if (el instanceof HTMLMediaElement) {
+      el.loop = this.repeatMode === 'one';
       el.addEventListener('ended', () => {
         this._emit('ended', { index: this.currentIndex });
         if (this.repeatMode === 'one') {
           el.currentTime = 0;
           this._safePlay();
-        } else if (this.playlist.length > 0) {
-          this.next().catch(() => {});
+        } else if (this.playlist.length > 1) {
+          if (this.shuffleEnabled || this.repeatMode === 'all' || this.currentIndex < this.playlist.length - 1) {
+            this.next().catch(() => {});
+          }
         }
       }, opt);
       el.addEventListener('play', () => {
@@ -289,7 +297,7 @@ class QPlay {
       el.addEventListener('timeupdate', () => this._emit('timeupdate', {
         currentTime: el.currentTime,
         duration: el.duration,
-        progress: el.duration ? (el.currentTime / el.duration) * 100 : 0
+        progress: isFinite(el.duration) && el.duration > 0 ? (el.currentTime / el.duration) * 100 : 0
       }), opt);
       el.addEventListener('error', () => {
         const me = el.error;
@@ -297,7 +305,6 @@ class QPlay {
         const isCorsCandidate = this._isCrossOriginUrl(srcUrl) &&
           (!me || me.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || me.code === MediaError.MEDIA_ERR_NETWORK);
 
-        // Reintento automático sin atributo crossOrigin si falló con crossOrigin='anonymous'
         if (!corsRetry && effectiveCrossOrigin && isCorsCandidate && this.options.corsFallbackWithoutCredentials) {
           this.load(source, forcedMime, true).catch(() => {});
           return;
@@ -430,18 +437,69 @@ class QPlay {
   }
 
   async loadLocalSubtitle(file) {
-    if (!(file instanceof File) || !(this.activeElement instanceof HTMLVideoElement)) return;
+    if (!(file instanceof File) || !(this.activeElement instanceof HTMLVideoElement)) {
+      throw new QPlayError('SUBTITLE_TARGET_INVALID', '[QPlay] Se requiere un video activo para cargar subtítulos.');
+    }
     const text = await file.text();
     const ext = file.name.split('.').pop().toLowerCase();
-    let vtt = ext === 'srt' ? 'WEBVTT\n\n' + text.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2') : text;
+    let vtt = ext === 'srt'
+      ? 'WEBVTT\n\n' + text.replace(/\r\n/g, '\n').replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2')
+      : text;
+    if (!vtt.trim().startsWith('WEBVTT')) {
+      vtt = 'WEBVTT\n\n' + vtt;
+    }
+
+    this.activeElement.querySelectorAll('track').forEach((t) => t.remove());
+
     const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
     const track = document.createElement('track');
-    track.kind = 'subtitles'; track.label = file.name; track.srclang = 'es'; track.src = url; track.default = true;
+    track.kind = 'subtitles';
+    track.label = file.name;
+    track.srclang = 'es';
+    track.src = url;
+    track.default = true;
     this.activeElement.appendChild(track);
+
+    if (track.track) {
+      track.track.mode = 'showing';
+    }
+    return track;
   }
 
-  setVolume(vol) { if (this.activeElement instanceof HTMLMediaElement) this.activeElement.volume = Math.max(0, Math.min(1, vol)); }
-  toggleMute() { if (this.activeElement instanceof HTMLMediaElement) { this.activeElement.muted = !this.activeElement.muted; return this.activeElement.muted; } return false; }
+  setVolume(vol) {
+    if (this.activeElement instanceof HTMLMediaElement) {
+      this.activeElement.volume = Math.max(0, Math.min(1, parseFloat(vol)));
+    }
+  }
+
+  toggleMute() {
+    if (this.activeElement instanceof HTMLMediaElement) {
+      this.activeElement.muted = !this.activeElement.muted;
+      return this.activeElement.muted;
+    }
+    return false;
+  }
+
+  toggleShuffle() {
+    this.shuffleEnabled = !this.shuffleEnabled;
+    this._emit('shufflechange', { enabled: this.shuffleEnabled });
+    return this.shuffleEnabled;
+  }
+
+  setRepeatMode(mode) {
+    const order = ['none', 'all', 'one'];
+    if (order.includes(mode)) {
+      this.repeatMode = mode;
+    } else {
+      const idx = order.indexOf(this.repeatMode);
+      this.repeatMode = order[(idx + 1) % order.length];
+    }
+    if (this.activeElement instanceof HTMLMediaElement) {
+      this.activeElement.loop = this.repeatMode === 'one';
+    }
+    this._emit('repeatchange', { mode: this.repeatMode });
+    return this.repeatMode;
+  }
 
   async togglePiP() {
     if (!(this.activeElement instanceof HTMLVideoElement)) return false;
@@ -464,7 +522,8 @@ class QPlay {
   async loadPlaylist(items = [], startIndex = 0) {
     if (!Array.isArray(items) || items.length === 0) return;
     this.playlist = [...items];
-    return await this.playIndex(startIndex);
+    const safeIdx = Math.max(0, Math.min(this.playlist.length - 1, Number(startIndex) || 0));
+    return await this.playIndex(safeIdx);
   }
 
   async playIndex(index) {
@@ -473,13 +532,51 @@ class QPlay {
     return await this.load(this.playlist[index]);
   }
 
-  async next() { if (this.playlist.length) return await this.playIndex((this.currentIndex + 1) % this.playlist.length); }
-  async previous() { if (this.playlist.length) return await this.playIndex((this.currentIndex - 1 + this.playlist.length) % this.playlist.length); }
+  async next() {
+    if (!this.playlist.length) return;
+    if (this.shuffleEnabled && this.playlist.length > 1) {
+      let nextIdx = Math.floor(Math.random() * this.playlist.length);
+      if (nextIdx === this.currentIndex) {
+        nextIdx = (this.currentIndex + 1) % this.playlist.length;
+      }
+      return await this.playIndex(nextIdx);
+    }
+    return await this.playIndex((this.currentIndex + 1) % this.playlist.length);
+  }
+
+  async previous() {
+    if (!this.playlist.length) return;
+    if (this.shuffleEnabled && this.playlist.length > 1) {
+      let prevIdx = Math.floor(Math.random() * this.playlist.length);
+      if (prevIdx === this.currentIndex) {
+        prevIdx = (this.currentIndex - 1 + this.playlist.length) % this.playlist.length;
+      }
+      return await this.playIndex(prevIdx);
+    }
+    return await this.playIndex((this.currentIndex - 1 + this.playlist.length) % this.playlist.length);
+  }
 
   seek(time) {
     if (this.activeElement instanceof HTMLMediaElement && isFinite(this.activeElement.duration)) {
       this.activeElement.currentTime = Math.max(0, Math.min(this.activeElement.duration, time));
       this._broadcastPeerState({ action: 'seek', currentTime: this.activeElement.currentTime });
+    }
+  }
+
+  forward(seconds = 10) {
+    if (this.activeElement instanceof HTMLMediaElement) {
+      const step = Number.isFinite(parseFloat(seconds)) ? parseFloat(seconds) : 10;
+      const target = isFinite(this.activeElement.duration)
+        ? Math.min(this.activeElement.duration, this.activeElement.currentTime + step)
+        : this.activeElement.currentTime + step;
+      this.seek(Math.max(0, target));
+    }
+  }
+
+  rewind(seconds = 10) {
+    if (this.activeElement instanceof HTMLMediaElement) {
+      const step = Number.isFinite(parseFloat(seconds)) ? parseFloat(seconds) : 10;
+      this.seek(Math.max(0, this.activeElement.currentTime - step));
     }
   }
 
@@ -516,7 +613,6 @@ class QPlay {
       });
 
       peer.on('call', (call) => {
-        // Si otro dispositivo nos envía su stream de reproducción
         call.answer();
         this.peerCalls.set(call.peer, call);
         call.on('stream', (remoteStream) => {
@@ -603,7 +699,6 @@ class QPlay {
 
     conn.on('open', () => {
       this._emit('peerconnected', { peerId: conn.peer });
-      // Si tenemos reproducción activa, enviamos el stream al nuevo peer
       const stream = this._getCurrentMediaStream();
       if (stream && this.peer && !this.peer.destroyed) {
         const call = this.peer.call(conn.peer, stream);
@@ -745,8 +840,6 @@ class QPlay {
   _renderRtmpRtsp(url, crossOriginOverride = undefined) {
     const video = this._createMedia('video', null, crossOriginOverride);
     this._mount(video);
-    // Nota: Los navegadores modernos requieren pasarelas o WebRTC/MSE para RTMP/RTSP directo,
-    // pero configuramos la fuente de red para integraciones o proxies compatibles.
     video.src = url;
     return video;
   }
