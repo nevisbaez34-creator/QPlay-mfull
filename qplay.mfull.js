@@ -1,7 +1,8 @@
 /**
- * QPlay.js v6.6.0-MFULL - Librería Multimedia Agnóstica Universal y Avanzada
+ * QPlay.js v7.7.0-MFULL - Librería Multimedia Agnóstica Universal y Avanzada
  * Soporte integrado para HLS, DASH, MP4, RTMP, RTSP y flujos de red avanzados.
- * Inyección autónoma de marca de agua en la esquina inferior derecha.
+ * Inyección autónoma de marca de agua en la esquina superior izquierda.
+ * Envío P2P entre dispositivos mediante PeerJS 1.5.5 (jsDelivr).
  * © Quail Software 2026
  */
 
@@ -15,7 +16,7 @@ class QPlayError extends Error {
 }
 
 class QPlay {
-  static get version() { return '6.6.0-MFULL'; }
+  static get version() { return '7.7.0-MFULL'; }
 
   constructor(container, options = {}) {
     this.container = typeof container === 'string' ? document.querySelector(container) : container;
@@ -29,10 +30,14 @@ class QPlay {
       muted: false,
       loop: false,
       crossOrigin: 'anonymous',
+      corsFallbackWithoutCredentials: true,
       objectFit: 'contain',
       hlsConfig: {},
       hlsUrl: 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js',
       dashUrl: 'https://cdn.jsdelivr.net/npm/dashjs@5/dist/modern/umd/dash.all.min.js',
+      peerUrl: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
+      peerConfig: {},
+      peerParamName: 'qplayPeer',
       ...options
     };
 
@@ -55,6 +60,14 @@ class QPlay {
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.isRecording = false;
+
+    // Estado P2P (PeerJS 1.5.5)
+    this.peer = null;
+    this.peerId = null;
+    this.peerCalls = new Map();
+    this.peerDataConns = new Map();
+    this.remotePeerStream = null;
+    this._peerStreamSource = null;
 
     this._loadId = 0;
     this._abort = null;
@@ -85,8 +98,8 @@ class QPlay {
     style.textContent = `
       .qplay-auto-watermark {
         position: absolute;
-        bottom: 12px;
-        right: 12px;
+        top: 12px;
+        left: 12px;
         z-index: 9999;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-size: 11px;
@@ -111,7 +124,7 @@ class QPlay {
 
     const badge = document.createElement('div');
     badge.className = 'qplay-auto-watermark';
-    badge.innerHTML = `QPlay <span>v6.6.0 MFULL</span>`;
+    badge.innerHTML = `QPlay <span>v7.7.0 MFULL Second Edition</span>`;
     this.container.appendChild(badge);
   }
 
@@ -133,8 +146,34 @@ class QPlay {
     });
   }
 
-  async load(source, forcedMime = '') {
-    this.destroy();
+  _isCrossOriginUrl(url) {
+    if (!url || typeof url !== 'string' || url.startsWith('blob:') || url.startsWith('data:')) {
+      return false;
+    }
+    try {
+      const parsed = new URL(url, window.location.href);
+      return parsed.origin !== window.location.origin;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  _buildCorsSafeHlsConfig() {
+    const base = { ...this.options.hlsConfig };
+    const existingXhrSetup = base.xhrSetup;
+    base.xhrSetup = (xhr, url) => {
+      if (this.options.corsFallbackWithoutCredentials) {
+        try { xhr.withCredentials = false; } catch (_) {}
+      }
+      if (typeof existingXhrSetup === 'function') {
+        existingXhrSetup(xhr, url);
+      }
+    };
+    return base;
+  }
+
+  async load(source, forcedMime = '', _corsRetry = false) {
+    this._cleanupMediaOnly();
     const id = this._loadId;
 
     let mediaUrl = '';
@@ -162,54 +201,69 @@ class QPlay {
       if (id !== this._loadId) return null;
 
       const category = this._getCategory(mimeType, hint || mediaUrl);
+      const effectiveCrossOrigin = _corsRetry ? null : this.options.crossOrigin;
 
       let element;
       switch (category) {
         case 'hls':
-          element = await this._renderHLS(mediaUrl, id);
+          element = await this._renderHLS(mediaUrl, id, effectiveCrossOrigin, _corsRetry);
           break;
         case 'dash':
-          element = await this._renderDASH(mediaUrl, id);
+          element = await this._renderDASH(mediaUrl, id, effectiveCrossOrigin);
           break;
         case 'rtmp_rtsp':
-          element = this._renderRtmpRtsp(mediaUrl);
+          element = this._renderRtmpRtsp(mediaUrl, effectiveCrossOrigin);
           break;
         case 'image':
-          element = this._renderImage(mediaUrl);
+          element = this._renderImage(mediaUrl, effectiveCrossOrigin);
           break;
         case 'audio':
-          element = this._renderAudio(mediaUrl);
+          element = this._renderAudio(mediaUrl, effectiveCrossOrigin);
           break;
         case 'video':
         default:
-          element = this._renderVideo(mediaUrl);
+          element = this._renderVideo(mediaUrl, effectiveCrossOrigin);
           break;
       }
       if (!element || id !== this._loadId) return null;
 
-      this._bindEvents(element);
-      this._initEqualizer(element);
+      this._bindEvents(element, source, forcedMime, _corsRetry, effectiveCrossOrigin);
+      if (effectiveCrossOrigin !== null) {
+        this._initEqualizer(element);
+      }
+
+      this._broadcastPeerState({
+        action: 'load',
+        src: mediaUrl,
+        category,
+        currentTime: element.currentTime || 0,
+        paused: element.paused
+      });
 
       this._emit('trackchange', {
         index: this.currentIndex,
         item: this.playlist[this.currentIndex] || source,
         element,
-        category
+        category,
+        corsMode: effectiveCrossOrigin || 'none'
       });
       this._probeAutoplay(element);
       return element;
     } catch (err) {
       if (id !== this._loadId) return null;
+      if (!_corsRetry && this.options.corsFallbackWithoutCredentials && this._isCrossOriginUrl(mediaUrl)) {
+        return await this.load(source, forcedMime, true);
+      }
       const error = err instanceof QPlayError
         ? err
         : new QPlayError('LOAD_FAILED', '[QPlay] Error al cargar: ' + (err && err.message ? err.message : err), err);
-      this.destroy();
+      this._cleanupMediaOnly();
       this._emit('error', { code: error.code, message: error.message, error, recoverable: false });
       throw error;
     }
   }
 
-  _bindEvents(el) {
+  _bindEvents(el, source, forcedMime, corsRetry, effectiveCrossOrigin) {
     const ac = new AbortController();
     this._abort = ac;
     const opt = { signal: ac.signal };
@@ -224,8 +278,14 @@ class QPlay {
           this.next().catch(() => {});
         }
       }, opt);
-      el.addEventListener('play', () => this._emit('play', { index: this.currentIndex }), opt);
-      el.addEventListener('pause', () => this._emit('pause', { index: this.currentIndex }), opt);
+      el.addEventListener('play', () => {
+        this._broadcastPeerState({ action: 'play', currentTime: el.currentTime });
+        this._emit('play', { index: this.currentIndex });
+      }, opt);
+      el.addEventListener('pause', () => {
+        this._broadcastPeerState({ action: 'pause', currentTime: el.currentTime });
+        this._emit('pause', { index: this.currentIndex });
+      }, opt);
       el.addEventListener('timeupdate', () => this._emit('timeupdate', {
         currentTime: el.currentTime,
         duration: el.duration,
@@ -233,9 +293,23 @@ class QPlay {
       }), opt);
       el.addEventListener('error', () => {
         const me = el.error;
+        const srcUrl = el.currentSrc || el.src || '';
+        const isCorsCandidate = this._isCrossOriginUrl(srcUrl) &&
+          (!me || me.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || me.code === MediaError.MEDIA_ERR_NETWORK);
+
+        // Reintento automático sin atributo crossOrigin si falló con crossOrigin='anonymous'
+        if (!corsRetry && effectiveCrossOrigin && isCorsCandidate && this.options.corsFallbackWithoutCredentials) {
+          this.load(source, forcedMime, true).catch(() => {});
+          return;
+        }
+
+        const corsHint = isCorsCandidate
+          ? ' (Posible bloqueo CORS del servidor origen; si el servidor no envía Access-Control-Allow-Origin, se requiere proxy o extensión CORS)'
+          : '';
+
         this._emit('error', {
-          code: 'MEDIA_ERROR',
-          message: (me && me.message) || 'Error de reproducción o protocolo incompatible.',
+          code: isCorsCandidate ? 'CORS_OR_MEDIA_ERROR' : 'MEDIA_ERROR',
+          message: ((me && me.message) || 'Error de reproducción o protocolo incompatible.') + corsHint,
           recoverable: false
         });
       }, opt);
@@ -296,7 +370,7 @@ class QPlay {
       lastNode.connect(this.extraGainNode);
       this.extraGainNode.connect(this.audioCtx.destination);
     } catch (e) {
-      console.warn('[QPlay] Web Audio API restringido:', e.message);
+      console.warn('[QPlay] Web Audio API / CORS restringido:', e.message);
     }
   }
 
@@ -368,7 +442,7 @@ class QPlay {
 
   setVolume(vol) { if (this.activeElement instanceof HTMLMediaElement) this.activeElement.volume = Math.max(0, Math.min(1, vol)); }
   toggleMute() { if (this.activeElement instanceof HTMLMediaElement) { this.activeElement.muted = !this.activeElement.muted; return this.activeElement.muted; } return false; }
-  
+
   async togglePiP() {
     if (!(this.activeElement instanceof HTMLVideoElement)) return false;
     if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return false; }
@@ -405,8 +479,211 @@ class QPlay {
   seek(time) {
     if (this.activeElement instanceof HTMLMediaElement && isFinite(this.activeElement.duration)) {
       this.activeElement.currentTime = Math.max(0, Math.min(this.activeElement.duration, time));
+      this._broadcastPeerState({ action: 'seek', currentTime: this.activeElement.currentTime });
     }
   }
+
+  /* =========================================================================
+   * ENVÍO / RECEPCIÓN P2P ENTRE DISPOSITIVOS (PeerJS 1.5.5 via jsDelivr)
+   * ========================================================================= */
+
+  async _ensurePeer(customId = null) {
+    await this._loadScript(this.options.peerUrl, 'Peer');
+    const PeerCtor = window.Peer;
+    if (!PeerCtor) {
+      throw new QPlayError('PEER_UNAVAILABLE', '[QPlay] No se pudo cargar PeerJS 1.5.5.');
+    }
+
+    if (this.peer && !this.peer.destroyed) {
+      return this.peer;
+    }
+
+    return await new Promise((resolve, reject) => {
+      const peer = customId
+        ? new PeerCtor(customId, this.options.peerConfig)
+        : new PeerCtor(this.options.peerConfig);
+
+      this.peer = peer;
+
+      peer.on('open', (id) => {
+        this.peerId = id;
+        this._emit('peeropen', { peerId: id, shareUrl: this.getPeerShareUrl(id) });
+        resolve(peer);
+      });
+
+      peer.on('connection', (conn) => {
+        this._attachPeerDataConn(conn);
+      });
+
+      peer.on('call', (call) => {
+        // Si otro dispositivo nos envía su stream de reproducción
+        call.answer();
+        this.peerCalls.set(call.peer, call);
+        call.on('stream', (remoteStream) => {
+          this.remotePeerStream = remoteStream;
+          this._renderRemotePeerStream(remoteStream, call.peer);
+        });
+        call.on('close', () => {
+          this.peerCalls.delete(call.peer);
+          this._emit('peerdisconnected', { peerId: call.peer });
+        });
+      });
+
+      peer.on('error', (err) => {
+        this._emit('peererror', { error: err, message: err?.message || 'Error en conexión PeerJS.' });
+        if (!this.peerId) {
+          reject(new QPlayError('PEER_ERROR', '[QPlay] Error inicializando PeerJS.', err));
+        }
+      });
+    });
+  }
+
+  _getCurrentMediaStream() {
+    if (!this.activeElement) return null;
+    if (this.activeElement instanceof HTMLMediaElement) {
+      if (typeof this.activeElement.captureStream === 'function') {
+        return this.activeElement.captureStream();
+      }
+      if (typeof this.activeElement.mozCaptureStream === 'function') {
+        return this.activeElement.mozCaptureStream();
+      }
+    }
+    if (this.activeElement instanceof HTMLImageElement && this.activeElement.naturalWidth) {
+      const canvas = document.createElement('canvas');
+      canvas.width = this.activeElement.naturalWidth;
+      canvas.height = this.activeElement.naturalHeight;
+      canvas.getContext('2d').drawImage(this.activeElement, 0, 0);
+      return canvas.captureStream(24);
+    }
+    return null;
+  }
+
+  getPeerShareUrl(peerId = this.peerId) {
+    if (!peerId) return '';
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set(this.options.peerParamName, peerId);
+      return url.toString();
+    } catch (_) {
+      return `${window.location.href.split('#')[0]}?${this.options.peerParamName}=${encodeURIComponent(peerId)}`;
+    }
+  }
+
+  async shareToPeer(options = {}) {
+    const peer = await this._ensurePeer(options.peerId || null);
+    const shareUrl = this.getPeerShareUrl(peer.id);
+
+    if (options.targetPeerId) {
+      this._callTargetPeer(options.targetPeerId);
+    }
+
+    this._emit('peershare', { peerId: peer.id, shareUrl });
+    return { peerId: peer.id, shareUrl };
+  }
+
+  _callTargetPeer(remotePeerId) {
+    if (!this.peer || this.peer.destroyed || !remotePeerId) return;
+    const stream = this._getCurrentMediaStream();
+    if (stream) {
+      const call = this.peer.call(remotePeerId, stream);
+      if (call) {
+        this.peerCalls.set(remotePeerId, call);
+        call.on('close', () => this.peerCalls.delete(remotePeerId));
+      }
+    }
+    if (!this.peerDataConns.has(remotePeerId)) {
+      const conn = this.peer.connect(remotePeerId);
+      this._attachPeerDataConn(conn);
+    }
+  }
+
+  _attachPeerDataConn(conn) {
+    if (!conn) return;
+    this.peerDataConns.set(conn.peer, conn);
+
+    conn.on('open', () => {
+      this._emit('peerconnected', { peerId: conn.peer });
+      // Si tenemos reproducción activa, enviamos el stream al nuevo peer
+      const stream = this._getCurrentMediaStream();
+      if (stream && this.peer && !this.peer.destroyed) {
+        const call = this.peer.call(conn.peer, stream);
+        if (call) this.peerCalls.set(conn.peer, call);
+      }
+    });
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      this._emit('peerdata', { from: conn.peer, data: msg });
+      if (this.activeElement instanceof HTMLMediaElement && !this.remotePeerStream) {
+        if (msg.action === 'play') this._safePlay();
+        else if (msg.action === 'pause') this.pause();
+        else if (msg.action === 'seek' && typeof msg.currentTime === 'number') {
+          this.activeElement.currentTime = msg.currentTime;
+        }
+      }
+    });
+
+    conn.on('close', () => {
+      this.peerDataConns.delete(conn.peer);
+      this._emit('peerdisconnected', { peerId: conn.peer });
+    });
+  }
+
+  _broadcastPeerState(payload) {
+    if (!this.peerDataConns.size) return;
+    this.peerDataConns.forEach((conn) => {
+      if (conn && conn.open) {
+        try { conn.send(payload); } catch (_) {}
+      }
+    });
+  }
+
+  _renderRemotePeerStream(remoteStream, remotePeerId) {
+    this._cleanupMediaOnly();
+    const video = this._createMedia('video', null);
+    video.srcObject = remoteStream;
+    video.autoplay = true;
+    this._mount(video);
+    this._emit('peerstream', { peerId: remotePeerId, stream: remoteStream, element: video });
+    this._probeAutoplay(video);
+    return video;
+  }
+
+  async connectToPeer(remotePeerId, localPeerId = null) {
+    if (!remotePeerId) {
+      throw new QPlayError('INVALID_PEER_ID', '[QPlay] Debes indicar el ID del dispositivo remoto.');
+    }
+    const peer = await this._ensurePeer(localPeerId);
+    const conn = peer.connect(remotePeerId);
+    this._attachPeerDataConn(conn);
+    return { localPeerId: peer.id, remotePeerId };
+  }
+
+  async autoConnectFromUrl(paramName = this.options.peerParamName) {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const remoteId = params.get(paramName);
+      if (remoteId) {
+        return await this.connectToPeer(remoteId);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  disconnectPeer() {
+    this.peerCalls.forEach((call) => { try { call.close(); } catch (_) {} });
+    this.peerCalls.clear();
+    this.peerDataConns.forEach((conn) => { try { conn.close(); } catch (_) {} });
+    this.peerDataConns.clear();
+    this.remotePeerStream = null;
+    if (this.peer && !this.peer.destroyed) {
+      try { this.peer.destroy(); } catch (_) {}
+    }
+    this.peer = null;
+    this.peerId = null;
+  }
+
+  /* ========================================================================= */
 
   async _sniffUrl(url) {
     const l = url.toLowerCase();
@@ -437,37 +714,45 @@ class QPlay {
     return el;
   }
 
-  _createMedia(tag, url) {
+  _createMedia(tag, url, crossOriginOverride = undefined) {
     const el = document.createElement(tag);
     el.controls = this.options.controls; el.autoplay = this.options.autoplay;
     el.muted = this.options.muted; el.loop = this.options.loop;
-    if (this.options.crossOrigin) el.crossOrigin = this.options.crossOrigin;
+    const co = crossOriginOverride !== undefined ? crossOriginOverride : this.options.crossOrigin;
+    if (co) el.crossOrigin = co;
     if (tag === 'video') { el.playsInline = true; this._applyStyles(el); }
     else { el.style.width = '90%'; el.style.maxWidth = '500px'; }
     if (url) el.src = url;
     return el;
   }
 
-  _renderImage(url) {
+  _renderImage(url, crossOriginOverride = undefined) {
     const img = document.createElement('img');
+    const co = crossOriginOverride !== undefined ? crossOriginOverride : this.options.crossOrigin;
+    if (co) img.crossOrigin = co;
     img.src = url; this._applyStyles(img);
     return this._mount(img);
   }
 
-  _renderVideo(url) { return this._mount(this._createMedia('video', url)); }
-  _renderAudio(url) { return this._mount(this._createMedia('audio', url)); }
+  _renderVideo(url, crossOriginOverride = undefined) {
+    return this._mount(this._createMedia('video', url, crossOriginOverride));
+  }
 
-  _renderRtmpRtsp(url) {
-    const video = this._createMedia('video', null);
+  _renderAudio(url, crossOriginOverride = undefined) {
+    return this._mount(this._createMedia('audio', url, crossOriginOverride));
+  }
+
+  _renderRtmpRtsp(url, crossOriginOverride = undefined) {
+    const video = this._createMedia('video', null, crossOriginOverride);
     this._mount(video);
-    // Nota: Los navegadores modernos requieren pasarelas o WebRTC/MSE para RTMP/RTSP directo, 
+    // Nota: Los navegadores modernos requieren pasarelas o WebRTC/MSE para RTMP/RTSP directo,
     // pero configuramos la fuente de red para integraciones o proxies compatibles.
     video.src = url;
     return video;
   }
 
-  async _renderHLS(url, id) {
-    const video = this._createMedia('video', null);
+  async _renderHLS(url, id, crossOriginOverride = undefined, corsRetry = false) {
+    const video = this._createMedia('video', null, crossOriginOverride);
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = url; return this._mount(video);
     }
@@ -476,14 +761,15 @@ class QPlay {
     const Hls = window.Hls;
     if (!Hls || !Hls.isSupported()) throw new QPlayError('UNSUPPORTED', 'HLS no soportado.');
     this._mount(video);
-    this.hlsInstance = new Hls(this.options.hlsConfig);
+    const cfg = corsRetry ? this._buildCorsSafeHlsConfig() : this.options.hlsConfig;
+    this.hlsInstance = new Hls(cfg);
     this.hlsInstance.loadSource(url);
     this.hlsInstance.attachMedia(video);
     return video;
   }
 
-  async _renderDASH(url, id) {
-    const video = this._createMedia('video', null);
+  async _renderDASH(url, id, crossOriginOverride = undefined) {
+    const video = this._createMedia('video', null, crossOriginOverride);
     await this._loadScript(this.options.dashUrl, 'dashjs');
     if (id !== this._loadId) return null;
     if (!window.dashjs) throw new QPlayError('UNSUPPORTED', 'dash.js no disponible.');
@@ -500,6 +786,7 @@ class QPlay {
     cache[src] = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = src; script.async = true;
+      script.crossOrigin = 'anonymous';
       script.onload = () => resolve();
       script.onerror = () => { delete cache[src]; script.remove(); reject(new QPlayError('SCRIPT_LOAD_FAILED', src)); };
       document.head.appendChild(script);
@@ -510,16 +797,27 @@ class QPlay {
   play() { if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume(); if (this.activeElement?.play) return this.activeElement.play(); }
   pause() { if (this.activeElement?.pause) this.activeElement.pause(); }
 
-  destroy() {
+  _cleanupMediaOnly() {
     this._loadId++;
     if (this._abort) { this._abort.abort(); this._abort = null; }
     if (this.hlsInstance) { try { this.hlsInstance.destroy(); } catch (_) {} this.hlsInstance = null; }
     if (this.dashInstance) { try { this.dashInstance.reset(); } catch (_) {} this.dashInstance = null; }
     if (this.activeElement) {
-      if (this.activeElement instanceof HTMLMediaElement) { this.activeElement.pause(); this.activeElement.removeAttribute('src'); this.activeElement.load(); }
-      this.activeElement.remove(); this.activeElement = null;
+      if (this.activeElement instanceof HTMLMediaElement) {
+        this.activeElement.pause();
+        this.activeElement.removeAttribute('src');
+        this.activeElement.srcObject = null;
+        this.activeElement.load();
+      }
+      this.activeElement.remove();
+      this.activeElement = null;
     }
     if (this.activeBlobUrl) { URL.revokeObjectURL(this.activeBlobUrl); this.activeBlobUrl = null; }
+  }
+
+  destroy() {
+    this._cleanupMediaOnly();
+    this.disconnectPeer();
   }
 }
 
