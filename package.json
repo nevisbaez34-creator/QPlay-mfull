@@ -1,0 +1,21 @@
+{
+  "name": "qplayjs",
+  "version": "8.1.1-SE",
+  "description": "Agnostic Engine or Multimedia",
+  "main": "qplay.mfull.js",
+  "files": [
+    "qplay.mfull.js",
+    "LICENSE",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nevisbaez34-creator/QPlay-mfull.git"
+  },
+  "keywords": [
+    "agnostic",
+    "paraguay",
+    "quality"
+  ],
+  "license": "MIT"
+}
