@@ -1,6 +1,6 @@
 {
   "name": "qplayjs",
-  "version": "8.1.1-SE",
+  "version": "8.1.1",
   "description": "Agnostic Engine or Multimedia",
   "main": "qplay.mfull.js",
   "files": [
