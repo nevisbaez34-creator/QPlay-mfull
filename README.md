@@ -11,7 +11,7 @@ Todo está dentro de `qplay.mfull.js`: núcleo, módulo Bluetooth, skin y **todo
 ### Opción A — Una etiqueta, cero JavaScript
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.2.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.2.1/qplay.mfull.js"></script>
 
 <div data-qplay-src="musica.opus" style="width:480px;height:120px"></div>
 <div data-qplay-src="video.webm"  style="width:640px;height:360px"></div>
@@ -32,7 +32,7 @@ Al cargar la página, cada elemento con `data-qplay-src` se convierte en un repr
 
 ```html
 <div id="player" style="width:480px;height:120px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.2.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.2.1/qplay.mfull.js"></script>
 <script>
   const q = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -41,7 +41,7 @@ Al cargar la página, cada elemento con `data-qplay-src` se convierte en un repr
 ### Opción C — npm / bundler (CommonJS)
 
 ```js
-const QPlay = require('https://cdn.jsdelivr.net/npm/qplayjs@8.2.0/qplay.mfull.js'); // también queda como window.QPlay en el navegador
+const QPlay = require('https://cdn.jsdelivr.net/npm/qplayjs@8.2.1/qplay.mfull.js'); // también queda como window.QPlay en el navegador
 ```
 
 > El archivo se puede incluir una sola vez por página. Servilo por `http(s)://` (no `file://`); Bluetooth y serie además exigen **HTTPS** (o `localhost`).
