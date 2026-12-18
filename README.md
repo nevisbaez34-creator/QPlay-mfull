@@ -1,7 +1,6 @@
-
-================================================================================
-QPLAY.JS 8.3.0
-================================================================================
+===============
+QPLAY.JS 8.3.1
+===============
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
 Deteccion de formatos 100% dinamica (sin listas fijas), cola editable, calidad
 HLS/DASH, ecualizador, grabacion, subtitulos multipista, Bluetooth, mandos,
@@ -21,20 +20,20 @@ Dependencias:  0
 CDN ACTUALIZADO
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.3.0/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.3.1/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.3.0/qplay.mfull.js
+https://unpkg.com/qplayjs@8.3.1/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
 INSTALACION
 --------------------------------------------------------------------------------
 Opcion A - CDN:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.1/qplay.mfull.js"></script>
 
 Opcion B - npm:
 npm install qplayjs
@@ -51,7 +50,7 @@ INICIO RAPIDO
 Con JavaScript:
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.1/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -59,7 +58,7 @@ Con JavaScript:
 Sin escribir JavaScript:
 
 <div data-qplay-src="musica.opus" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.3.1/qplay.mfull.js"></script>
 
 Cola con memoria y reanudacion:
 
@@ -165,7 +164,7 @@ detectKind(source, forcedMime?) . Promise<{category, mime}>. Clasifica sin carga
 QPlay.canPlay(mime) ............. 'probably' | 'maybe' | '' (estatico).
 isCrossOriginUrl(url) ........... boolean.
 buildCorsSafeHlsConfig() ........ object. Config hls.js sin credenciales.
-QPlay.version ................... '8.3.0'
+QPlay.version ................... '8.3.1'
 
 REPRODUCCION
 play() .......................... Promise. SIEMPRE devuelve Promise, incluso sin
@@ -282,8 +281,8 @@ getSavedPosition(source) ........ number. Segundos guardados (0 si no hay).
 clearSavedState() ............... true. Borra preferencias y posiciones.
 
 Con persist:true se guarda: volumen, silencio, velocidad, EQ, volumen extra,
-shuffle, repeat, tono y salida de audio, mas la posicion por fuente (cada ~4 s,
-hasta 60 fuentes, 30 dias; ignora los primeros 5 s y los ultimos 10 s).
+shuffle, repeat, tono, visualizador y salida de audio, mas la posicion por fuente
+(cada ~4 s, hasta 60 fuentes, 30 dias; ignora los primeros 5 s y los ultimos 10 s).
 Con resume:true, al recargar una fuente conocida se retoma y se emite 'resumed'.
 
 VISUALIZADOR
@@ -356,10 +355,10 @@ NO_CONTAINER, EMPTY_URL, INVALID_SOURCE, LOAD_FAILED, MEDIA_ERROR,
 CORS_OR_MEDIA_ERROR, PLAYBACK_BLOCKED, PLAY_FAILED, SCRIPT_LOAD_FAILED,
 SCRIPT_TIMEOUT, UNSUPPORTED, NOT_SUPPORTED, CAPTURE_FAILED, NO_ACTIVE_MEDIA,
 NOT_RECORDING, RECORD_FAILED, RECORDING_INTERRUPTED, SUBTITLE_TARGET_INVALID,
-BT_UNSUPPORTED, BT_CANCELLED, BT_FAILED, BT_CONNECT_FAILED, SERIAL_UNSUPPORTED,
-GAMEPAD_UNSUPPORTED, SINK_UNSUPPORTED, SINK_FAILED, PICKER_UNSUPPORTED,
-BAD_VALUE, UNKNOWN_COMMAND, PEER_UNAVAILABLE, PEER_ERROR, INVALID_PEER_ID,
-ACTION_FAILED, BT_COMMAND.
+SUBTITLE_LOAD_FAILED, BT_UNSUPPORTED, BT_CANCELLED, BT_FAILED, BT_CONNECT_FAILED,
+SERIAL_UNSUPPORTED, GAMEPAD_UNSUPPORTED, SINK_UNSUPPORTED, SINK_FAILED,
+PICKER_UNSUPPORTED, BAD_VALUE, UNKNOWN_COMMAND, PEER_UNAVAILABLE, PEER_ERROR,
+INVALID_PEER_ID, ACTION_FAILED, BT_COMMAND.
 Todos son instancias de QPlay.Error con propiedad .code.
 
 
@@ -541,8 +540,59 @@ Variables CSS:
 Disponibles: --qp-accent, --qp-bg, --qp-fg, --qp-muted, --qp-hover, --qp-track,
 --qplay-audio-bg.
 Clases utiles: .qplay, .qplay-ui, .qplay-viz, .qplay-auto-watermark.
-El contenedor marca data-qplay-kind="audio|video|image" y data-drop="1" al
-arrastrar archivos encima.
+El contenedor marca data-qplay-kind="audio|video|image", data-drop="1" al
+arrastrar archivos encima y data-drop-label con el texto del overlay.
+
+
+--------------------------------------------------------------------------------
+ELIMINAR EL WATERMARK Y LA SKIN
+--------------------------------------------------------------------------------
+
+ELIMINAR EL WATERMARK (.qplay-auto-watermark)
+---------------------------------------------
+El badge "QPlay v8.3.1" que aparece arriba a la izquierda se inyecta siempre en
+el constructor. Tres formas de quitarlo:
+
+A) Al destruir el reproductor (limpia TODO, incluido el watermark):
+   player.destroy();
+
+B) En caliente, sin destruir el reproductor:
+   document.querySelectorAll('.qplay-auto-watermark').forEach(el => el.remove());
+
+C) Ocultarlo con CSS (queda en el DOM pero no se ve):
+   .qplay-auto-watermark { display: none !important; }
+
+ELIMINAR LA SKIN INTEGRADA (.qplay-ui)
+--------------------------------------
+A) Evitar que se cree: pasar ui:false al constructor.
+   new QPlay('#player', { src: 'video.mp4', ui: false });
+   Tambien desactivan la skin: ui:'native', ui:'none', ui:'off', controls:false.
+
+B) En caliente, con el reproductor ya creado:
+   player.disableUI();
+
+C) Al destruir el reproductor:
+   player.destroy();
+
+D) Forzar que vuelva a aparecer (si la habias desactivado):
+   player.enableUI();
+
+DIFERENCIA CLAVE
+----------------
+- destroy() libera TODO: medio, Web Audio, blob URLs, listeners, Bluetooth,
+  P2P, watermark y skin. El reproductor queda inutilizable.
+- disableUI() solo quita la skin; el reproductor sigue funcionando con sus
+  controles nativos (si controls:true).
+- Quitar el watermark manualmente (opcion B) no afecta al reproductor.
+
+EJEMPLO COMPLETO
+----------------
+const player = new QPlay('#player', {
+  src: 'musica.opus',
+  ui: false          // no crear la skin
+});
+// Si igual queres sacar el watermark:
+document.querySelectorAll('.qplay-auto-watermark').forEach(el => el.remove());
 
 
 --------------------------------------------------------------------------------
@@ -590,7 +640,25 @@ P2P (WebRTC)                     Si            Si           Si            Si
 --------------------------------------------------------------------------------
 CHANGELOG
 --------------------------------------------------------------------------------
-8.3.0 - "Cola viva, calidad y memoria" (100% retrocompatible, todo aditivo u opt-in)
+8.3.1 - Auditoria profunda: 16 correcciones sobre 8.3.0 (retrocompatible)
+   1. persist/resume: la posicion se guardaba bajo la clave de la pista nueva.
+   2. La salida de audio guardada no se reaplicaba al AudioContext.
+   3. Subtitulos: indice resuelto por identidad (no por posicion).
+   4. Drag & drop: los .srt/.vtt soltados junto al video ahora se adjuntan.
+   5. add(src, indice invalido) agregaba al principio; ahora al final.
+   6. setEQ() aceptaba indices no enteros.
+   7. resume se perdia en el remount video->audio.
+   8. move() con URLs duplicadas perdia la pista actual.
+   9. Selector del temporizador mostraba "Apagado" mientras corria.
+  10. El menu no se reconstruye mientras se arrastra un slider.
+  11. PeerJS: peer fallido antes de abrir ya no queda cacheado.
+  12. bindGamepad() llamado dos veces dejaba un rAF huerfano.
+  13. Grabacion: pistas de captura anteriores no se detenian.
+  14. Overlay de arrastre ahora se traduce con uiLang.
+  15. subtitlechange se emitia dos veces por cambio.
+  16. Si una carga fallaba, la UI conservaba el indice viejo.
+
+8.3.0 - "Cola viva, calidad y memoria"
   A. Cola editable: add(), remove(), move(), clear() + evento playlistchange.
      UI con quitar/subir/bajar por item y reordenar arrastrando.
   B. Memoria: persist y resume (opt-in), posicion por fuente, setPersist(),
@@ -623,12 +691,6 @@ CHANGELOG
 
 8.1.1 SP21 - Base: nucleo, skin, Bluetooth, serie, mandos, Media Session,
         salida de audio, P2P.
-
-
---------------------------------------------------------------------------------
-
-jsDelivr sirve automaticamente:
-https://cdn.jsdelivr.net/npm/qplayjs@8.3.0/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
