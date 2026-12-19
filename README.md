@@ -1,5 +1,5 @@
 ===============
-QPLAY.JS 8.3.1
+QPLAY.JS 8.4.0
 ===============
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
 Deteccion de formatos 100% dinamica (sin listas fijas), cola editable, calidad
@@ -20,13 +20,13 @@ Dependencias:  0
 CDN ACTUALIZADO
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.3.1/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.4.0/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.3.1/qplay.mfull.js
+https://unpkg.com/qplayjs@8.4.0/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
@@ -740,3 +740,99 @@ hls.js (Apache-2.0), dash.js (BSD-3-Clause), PeerJS (MIT).
 Demo: https://rmi-qplay.pages.dev
 npm:  https://www.npmjs.com/package/qplayjs
 ================================================================================
+--------------------------------------------------------------------------------
+CONTROL POR VOZ (8.4.0)
+--------------------------------------------------------------------------------
+Requiere el add-on qplay.voice.js pegado al final de qplay.mfull.js.
+Micrófono: HTTPS + permiso del usuario. Chrome/Edge/Safari.
+En Firefox no hay micrófono, pero el campo de texto y voice.parse() funcionan.
+
+ACTIVAR
+player.voice.start()          escucha continua
+player.voice.once(6000)       una frase, 6 segundos
+player.voice.stop()
+player.voice.toggle()
+player.voice.isSupported()
+player.voice.parse('QPlay siguiente')    sin micrófono
+player.voice.setLanguage('es-ES'|'en-US'|'pt-BR')
+player.voice.addWakeWord('che reproductor')
+player.voice.addCommand('ponelo fuerte', 'volume:90')
+
+PALABRA DE ACTIVACIÓN
+"QPlay" se pronuncia KIUPLEY. Se aceptan: qplay, kiupley, kiu plei, kiuplay,
+kiu play, cu play, cue play, key play, q play, quei play, quiplay.
+Se ignoran acentos y mayúsculas. Prefijos válidos: oye, hey, ok, che, por favor.
+
+COMANDOS (ES / EN)                                  ACCIÓN
+reproducir, reproduce, dale / play, start           play
+pausa, pausar, detener / pause, stop                pause
+play pausa, alternar / toggle                       toggle
+siguiente, proxima, salta / next, skip              next
+anterior, previa / previous, back                   previous
+silencio, silenciar / mute, unmute                  mute
+sube el volumen, mas volumen / volume up, louder    volumeup[:N]
+baja el volumen, menos volumen / volume down        volumedown[:N]
+volumen al 50 / volume 50                           volume:50
+velocidad 1.5 / speed 1.5                           speed:1.5
+ir a 90, saltar a 90 / seek to 90                   seek:90
+adelantar 10 / forward 10                           forward:10
+retroceder 10 / rewind 10                           rewind:10
+pantalla completa / fullscreen                      fullscreen
+imagen en imagen / pip                              pip
+captura, foto / snapshot, capture                   snapshot
+grabar / record                                     record
+aleatorio, mezclar / shuffle, random                shuffle
+repetir / repeat, loop                              repeat
+visualizador / visualizer                           visualizador
+calidad auto / quality auto                         quality:auto
+calidad 2 / quality 2                               quality:2
+modo solo audio / audio only                        audioonly
+subtitulos 1 / subtitles 1                          subtitle:1
+subtitulos apagados / subtitles off                 subtitle:off
+bucle a b 30 45 / ab loop 30 45                     abloop:30:45
+quitar bucle / clear loop                           abloop (quita)
+dormir en 20 / sleep in 20                          sleep:20
+cancelar temporizador / cancel sleep                sleep:0
+vaciar lista / clear playlist                       clear
+reanudar posicion / resume position                 resume
+
+NÚMEROS
+Acepta dígitos ("volumen 40") y palabras en español e inglés
+(cero a cien / zero a hundred): "volumen al cincuenta".
+
+COMANDOS DE TEXTO NUEVOS
+voice            alterna escucha
+voice:on/off     activa o desactiva
+voiceonce:6      escucha 6 segundos
+voicelang:en-US  cambia idioma
+say:QPlay pausa  interpreta una frase
+
+EVENTOS
+voice:listening  { active, lang }
+voice:transcript { transcript, confidence }   todo lo que oye
+voice:detected   { transcript, wakeWord, confidence }
+voice:command    { phrase, command, transcript }
+voice:unknown    { transcript }
+voice:error      { error, message }
+error            VOICE_NOT_SUPPORTED / VOICE_PERMISSION_DENIED
+
+MENÚ INTEGRADO
+Nueva sección "Control por voz": toggle de escucha, selector de idioma,
+botón "Escuchar 6 s" y campo de texto para probar frases sin micrófono.
+
+DECLARATIVO
+<div data-qplay-src="tema.opus" data-qplay-voice></div>
+
+PRIVACIDAD
+En Chrome y Edge el reconocimiento de voz lo hace el servicio en la nube del
+navegador: el audio SÍ sale del dispositivo. Safari puede procesar en el
+equipo según idioma y versión. QPlay no envía nada a servidores de Quail
+Software. Para procesamiento 100% local hace falta un motor aparte
+(Vosk / Whisper WASM).
+
+ERRORES COMUNES
+not-allowed          permiso de micrófono denegado (se detiene solo)
+network              sin conexión al servicio del navegador
+no-speech            silencio (se ignora, sigue escuchando)
+NOT_SUPPORTED        Firefox: usá el campo de texto
+--------------------------------------------------------------------------------
