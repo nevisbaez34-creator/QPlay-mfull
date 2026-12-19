@@ -1,10 +1,10 @@
 ================================================================================
-QPLAY.JS 8.4.1
+QPLAY.JS 8.4.2
 ================================================================================
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
 Deteccion de formatos 100% dinamica (sin listas fijas), cola editable, calidad
 HLS/DASH, ecualizador, grabacion, subtitulos multipista, Bluetooth, mandos,
-Media Session, visualizador, memoria, P2P y CONTROL POR VOZ nativo.
+Media Session, visualizador, memoria, P2P y CONTROL POR VOZ «REMANSO».
 Un archivo. Cero dependencias obligatorias. Licencia MIT.
 
 CALIDAD PARAGUAYA 🇵🇾
@@ -20,20 +20,20 @@ Dependencias:  0
 CDN
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.4.1/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.4.1/qplay.mfull.js
+https://unpkg.com/qplayjs@8.4.2/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
 INSTALACION
 --------------------------------------------------------------------------------
 Opcion A - CDN:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
 
 Opcion B - npm:
 npm install qplayjs
@@ -43,9 +43,10 @@ import QPlay from 'qplayjs';        // ESM via bundler
 
 Requiere entorno con DOM (navegador). No apto para SSR ni Node puro.
 
-IMPORTANTE: la 8.4.1 ya trae la voz integrada. Si venias de la 8.4.0 con el
-add-on qplay.voice.js pegado al final o cargado aparte, ELIMINALO. Deja de
-hacer falta y puede romper los reproductores nuevos.
+IMPORTANTE: la voz ya viene integrada en el nucleo. Si venias de la 8.4.0 con
+el add-on qplay.voice.js pegado al final o cargado aparte, ELIMINALO. Deja de
+hacer falta y rompe los reproductores nuevos (define voice como getter sin
+setter y el constructor asigna this.voice).
 
 
 --------------------------------------------------------------------------------
@@ -54,7 +55,7 @@ INICIO RAPIDO
 Con JavaScript:
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -62,7 +63,7 @@ Con JavaScript:
 Sin escribir JavaScript:
 
 <div data-qplay-src="musica.opus" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
 
 Con todo activado:
 
@@ -73,14 +74,15 @@ const player = new QPlay('#player', {
     'c.mp3'
   ],
   autoplay: true,
-  persist: true,        // recuerda volumen, EQ, velocidad, salida, idioma de voz
-  resume: true,         // retoma cada fuente donde la dejaste
-  visualizer: true,     // espectro en modo audio
+  persist: true,          // recuerda volumen, EQ, velocidad, salida, idioma
+  resume: true,           // retoma cada fuente donde la dejaste
+  visualizer: true,       // espectro en modo audio
+  voiceClarity: 'max',    // maxima claridad de reconocimiento
   uiAccent: '#00f2fe',
   uiLang: 'es'
 });
 
-player.voice.start();          // 🎤 "QPlay siguiente"
+player.voice.start();          // 🎤 «Remanso, siguiente»
 await player.add('d.flac');    // encolar sin cortar lo que suena
 player.move(3, 0);             // mover al principio
 player.setSleepTimer(30);      // pausa sola en 30 minutos
@@ -154,6 +156,7 @@ visualizer ..................... false. Visualizador de audio.
 uiLang ......................... 'es'. Idioma de la interfaz ('es' o 'en').
 voiceLang ...................... ''. Idioma de voz ('es-ES', 'en-US'...).
                                  Vacio = sigue a uiLang.
+voiceClarity ................... 'normal'. 'off' | 'normal' | 'max'.
 ui ............................. 'auto'. true/'builtin'/'firefox' fuerza la skin;
                                  false/'native'/'none'/'off' la desactiva.
 uiAccent ....................... '#0a84ff'. Color de acento.
@@ -172,7 +175,7 @@ detectKind(source, forcedMime?) . Promise<{category, mime}>. Clasifica sin carga
 QPlay.canPlay(mime) ............. 'probably' | 'maybe' | '' (estatico).
 isCrossOriginUrl(url) ........... boolean.
 buildCorsSafeHlsConfig() ........ object. Config hls.js sin credenciales.
-QPlay.version ................... '8.4.1'
+QPlay.version ................... '8.4.2'
 
 REPRODUCCION
 play() .......................... Promise. SIEMPRE devuelve Promise, incluso sin
@@ -276,32 +279,66 @@ destroy() ....................... Libera TODO: medio, nodos Web Audio, blob URLs
 
 
 --------------------------------------------------------------------------------
-CONTROL POR VOZ  🎤
+CONTROL POR VOZ · «REMANSO»  🎤
 --------------------------------------------------------------------------------
 Integrado en el nucleo. No necesita add-on ni archivo extra.
-Micrófono: HTTPS + permiso del usuario. Chrome / Edge / Safari.
+Microfono: HTTPS + permiso del usuario. Chrome / Edge / Safari.
 En Firefox no hay microfono, pero el campo de texto y voice.parse() funcionan
 igual porque el interprete de frases es JavaScript puro.
 
+POR QUE «REMANSO»
+Antes la palabra era «QPlay» (kiupley): no existe en el diccionario y el motor
+la transcribia como "que play", "cupley", "kiu plei"... y se perdia el comando.
+«Remanso» es una palabra real de tres silabas: el reconocimiento la escribe
+bien y de forma estable.
+
 ACTIVAR
 player.voice.start() ............ Escucha continua.
-player.voice.once(6000) ......... Una frase, 6 segundos (mas fiable).
+player.voice.once(6000) ......... Una frase, 6 segundos (lo mas fiable).
 player.voice.stop() ............. Detiene.
 player.voice.toggle() ........... Alterna. Devuelve el estado.
 player.voice.isSupported() ...... boolean.
 player.voice.isListening ........ Propiedad de estado.
-player.voice.parse('QPlay siguiente') ... Sin microfono.
-player.voice.setLanguage('es-ES'|'en-US'|'pt-BR'|'fr-FR'|'de-DE'|'it-IT')
-player.voice.addWakeWord('che reproductor')
+player.voice.parse('Remanso siguiente') ... Sin microfono.
+player.voice.setLanguage('es-ES'|'es-AR'|'es-MX'|'en-US'|'pt-BR'|'fr-FR')
+player.voice.clarity('off'|'normal'|'max')
+player.voice.setWakeWord('lo que quieras')
+player.voice.addWakeWord('che remanso')
 player.voice.addCommand('ponelo fuerte', 'volume:90')
+await player.voice.warmup() ..... Pide permiso de microfono antes de tiempo.
+player.voice.history ............ Ultimas 40 transcripciones con alternativas.
 player.voice.dispose() .......... Limpia el microfono.
 
 PALABRA DE ACTIVACION
-"QPlay" se pronuncia KIUPLEY. Se aceptan estas variantes:
-qplay, kiupley, kiu plei, kiuplay, kiu play, cu play, cue play, key play,
-q play, quei play, quiplay.
-Se ignoran acentos y mayusculas. Prefijos validos: oye, hey, ok, che,
-por favor, please.
+Se aceptan estas formas (sin acentos ni mayusculas):
+remanso, re manso, remansos, remanzo, remaso, el manso, remansso
+Prefijos validos: oye, hey, ok, che, por favor, please.
+Compatibilidad: sigue aceptando qplay / kiupley y variantes.
+Se puede apagar con player.voice.useLegacy = false.
+
+MATCHING DIFUSO
+Si el motor escribe algo parecido, se acepta igual por distancia de edicion.
+Tolerancia configurable: player.voice.fuzzy (0 a 3, por defecto 2).
+Ejemplo: "remanzo siguiente" -> next.
+
+TRES NIVELES DE CLARIDAD
+off ....... sin ducking ni pitido, 3 alternativas, difuso 1, sin parcial.
+normal .... ducking 15%, 5 alternativas, difuso 2, pitido, parcial. (default)
+max ....... PAUSA el audio mientras hablas, 5 alternativas, difuso 3, pitido.
+            Es el mas fiable si el microfono capta la musica.
+
+player.voice.clarity('max');   // o desde el menu: Control por voz > Claridad
+
+QUE MEJORA LA CLARIDAD
+- Confianza minima 0: ya no se descartan frases validas en silencio.
+- 5 alternativas por frase: se prueban todas hasta encontrar comando.
+- El indice de resultado se resetea en CADA arranque (incluido el
+  auto-reinicio): antes se perdia la primera frase de cada sesion nueva.
+- Ducking o pausa del audio mientras escucha: el microfono deja de oir la musica.
+- Transcripcion parcial en vivo + pitido de inicio y fin.
+- Aviso de silencio a los 9 segundos sin captar nada.
+- Reglas por instancia con prioridad determinista.
+- El numero se extrae despues de la frase, no de toda el habla.
 
 COMANDOS DE VOZ (ES / EN)                            ACCION
 ──────────────────────────────────────────────────────────────────────────────
@@ -341,21 +378,21 @@ NUMEROS
 Acepta digitos ("volumen 40") y palabras en espanol e ingles (cero a cien /
 zero a hundred): "volumen al cincuenta".
 
-PRIORIDAD
-Las frases se evaluan por prioridad y longitud. "play pausa" gana sobre "play";
-"calidad auto" gana sobre "calidad". Determinista, no depende del orden de carga.
-
 ALCANCE
 addCommand() y addWakeWord() son POR INSTANCIA. Si tenes dos reproductores,
 agregalos en cada uno.
 
 EVENTOS DE VOZ
-voice:listening ... { active, lang }
-voice:state ....... { listening, lang, supported }
-voice:transcript .. { transcript, confidence }   todo lo que oye
-voice:detected .... { transcript, wakeWord, confidence }
+voice:listening ... { active, lang, wake }
+voice:state ....... { listening, lang, supported, clarity }
+voice:session ..... { n }  numero de sesion (util para diagnosticar reinicios)
+voice:clarity ..... { level, duck, pauseWhileListening, cue, alternatives, ... }
+voice:wake ........ { name, words }
+voice:transcript .. { transcript, alternatives, confidence }
+voice:detected .... { transcript, wakeWord, exact, confidence }
 voice:command ..... { phrase, command, transcript }
-voice:unknown ..... { transcript }
+voice:unknown ..... { transcript, reason? }
+voice:silence ..... { ms }
 voice:error ....... { error, message }
 
 ERRORES DE VOZ
@@ -365,9 +402,16 @@ not-allowed ............... Igual, a nivel de motor.
 network ................... Sin conexion al servicio del navegador.
 no-speech ................. Silencio (se ignora, sigue escuchando).
 
-MENÚ INTEGRADO
-Seccion "Control por voz": toggle de escucha, selector de idioma (6 idiomas),
-boton "Escuchar 6 s" y campo de texto para probar frases sin microfono.
+DIAGNOSTICO
+player.on('voice:transcript', d => console.log(d.alternatives, d.confidence));
+player.on('voice:unknown', d => console.log('no matcheo:', d.transcript));
+Con lo que salga ahi, agregas la variante exacta:
+player.voice.addWakeWord('lo que el motor escribio');
+
+MENU INTEGRADO
+Seccion «Control por voz»: toggle de escucha, selector de idioma (6),
+selector de claridad (3), boton «Escuchar 6 s» y campo de texto para probar
+frases sin microfono.
 
 
 --------------------------------------------------------------------------------
@@ -396,8 +440,9 @@ persistchange .......... { enabled }
 resumechange ........... { enabled }
 savedstatecleared ...... { }
 visualizerchange ....... { enabled }
-voice:listening / voice:state / voice:transcript / voice:detected /
-voice:command / voice:unknown / voice:error
+voice:listening / voice:state / voice:session / voice:clarity / voice:wake /
+voice:transcript / voice:detected / voice:command / voice:unknown /
+voice:silence / voice:error
 audiooutputs / audiooutputchange / audiooutputlost
 uienabled / uidisabled
 bt:connected / bt:disconnected / bt:lost ... { name, id }
@@ -440,7 +485,7 @@ Audio .............. volumen, silencio, volumen extra, visualizador, EQ, salida
 Video e imagen ..... calidad, solo audio, pantalla completa, PiP, captura, grabar
 Subtitulos ......... selector de pista, cargar archivo, agregar URL
 Abrir .............. archivo local, URL, arrastrar y pegar
-Control por voz .... toggle, idioma, escuchar 6 s, probar frase
+Control por voz .... toggle, idioma, claridad, escuchar 6 s, probar frase
 Bluetooth y mandos . BLE, serie, Media Session, gamepad
 Compartir (P2P) .... enlace, conectar por ID, desconectar
 Ajustes ............ recordar preferencias, reanudar, borrar datos guardados
@@ -467,6 +512,7 @@ USO DECLARATIVO SIN JAVASCRIPT
      data-qplay-visualizer
      data-qplay-voice
      data-qplay-voice-lang="es-ES"
+     data-qplay-clarity="max"
      data-qplay-lang="es"
      data-qplay-accent="#00f2fe"
      style="width:640px;height:360px"></div>
@@ -476,12 +522,13 @@ Botones propios (desactivan la skin integrada en modo auto):
 <button data-qplay-action="volume" data-qplay-value="40">40%</button>
 <button data-qplay-action="fullscreen">Pantalla completa</button>
 <button data-qplay-action="voice">Control por voz</button>
-<button data-qplay-action="say" data-qplay-value="QPlay siguiente">Probar</button>
+<button data-qplay-action="voiceonce" data-qplay-value="6">Escuchar 6 s</button>
+<button data-qplay-action="say" data-qplay-value="Remanso siguiente">Probar</button>
 
 Atributos: data-qplay-src (una URL o varias separadas por |), data-qplay-autoplay,
 data-qplay-muted, data-qplay-loop, data-qplay-persist, data-qplay-resume,
-data-qplay-visualizer, data-qplay-voice, data-qplay-voice-lang, data-qplay-lang,
-data-qplay-ui-mode, data-qplay-accent.
+data-qplay-visualizer, data-qplay-voice, data-qplay-voice-lang, data-qplay-clarity,
+data-qplay-lang, data-qplay-ui-mode, data-qplay-accent.
 Botones: data-qplay-action, data-qplay-value, data-qplay-for="#selector".
 Para nodos agregados dinamicamente: QPlay.autoInit(contenedor).
 El auto-init global corre solo en DOMContentLoaded.
@@ -494,7 +541,7 @@ Un unico interprete para voz, botones, puerto serie y mandos:
 
 await player.bluetooth.runCommand('volume:40');
 await player.bluetooth.runCommand('abloop:30:45');
-await player.bluetooth.runCommand('say:QPlay siguiente');
+await player.bluetooth.runCommand('say:Remanso siguiente');
 
 play / pause / toggle ....... Reproduccion
 stop ........................ Detener
@@ -525,6 +572,8 @@ voice ....................... Alterna escucha
 voice:on / voice:off ........ Activa o desactiva
 voiceonce:N ................. Escucha N segundos
 voicelang:xx-XX ............. Cambia idioma de voz
+wakeword:Remanso ............ Cambia la palabra de activacion
+clarity:off|normal|max ...... Nivel de claridad del reconocimiento
 say:frase ................... Interpreta una frase de voz
 
 Valores invalidos lanzan QPlay.Error('BAD_VALUE'); comandos desconocidos,
@@ -637,8 +686,8 @@ Por CSS (oculta la skin pero deja el medio):
   .qplay-ui { display: none !important; }
 
 Con ui:false tenes el medio sin skin y lo controlas por API o con tus propios
-botones data-qplay-action. Ojo: presence de [data-qplay-action] en la pagina
-ya desactiva la skin automaticamente en modo 'auto'.
+botones data-qplay-action. Ojo: la presencia de [data-qplay-action] en la
+pagina ya desactiva la skin automaticamente en modo 'auto'.
 
 
 --------------------------------------------------------------------------------
@@ -651,6 +700,7 @@ idioma > espanol.
 
 voiceLang es independiente de uiLang: podes tener la interfaz en espanol y el
 reconocimiento en ingles, o al reves. Se guarda con persist:true.
+Idiomas de voz en el menu: es-ES, es-AR, es-MX, en-US, pt-BR, fr-FR.
 
 
 --------------------------------------------------------------------------------
@@ -708,20 +758,29 @@ Las preferencias con persist:true se guardan solo en el localStorage del usuario
 --------------------------------------------------------------------------------
 CHANGELOG
 --------------------------------------------------------------------------------
-8.4.1 - Unificacion y correcciones (10 arreglos sobre 8.4.0)
-  1. CRITICO: los '\n' de subtitulos y el regex /\r\n|\r|\n/ del puerto serie
-     estaban partidos en saltos de linea reales -> SyntaxError. Restaurados.
-  2. Voz integrada en el nucleo: clase, comandos, menu y auto-init dentro del
-     mismo archivo. Ya no hace falta el add-on qplay.voice.js.
-  3. addCommand() ya no contamina otras instancias: reglas clonadas por player.
-  4. Orden de reglas determinista con prioridad: "play pausa" ya no se confunde
-     con "play"; "calidad auto" ya no cae en "calidad".
-  5. La seccion de voz va ANTES del pie del menu, no despues.
-  6. parse() valida el wake word aunque no este en la frase (no corta mal).
-  7. once() devuelve false si el permiso falla (antes devolvia true igual).
-  8. Idioma de voz persistido (voiceLang) + evento voice:state + icono propio.
-  9. dispose() de voz anula los handlers antes de soltar el reconocedor.
- 10. Selector de idioma con 6 opciones; support() devuelve la clave voice.
+8.4.2 - Remanso y voz clara
+ · «Kiupley» -> «REMANSO»: palabra de diccionario, tres silabas, transcripcion
+   estable. Se aceptan remanzo / re manso / remaso y las formas viejas de QPlay.
+ · Matching difuso por distancia de edicion (tolerancia configurable).
+ · Confianza minima 0: ya no se descartan comandos validos en silencio.
+ · 5 alternativas por frase: se prueban todas hasta encontrar comando.
+ · El indice de resultado se resetea en cada arranque, incluido el
+   auto-reinicio: era la causa principal de "a veces no entiende".
+ · Ducking del audio mientras escucha; en modo max se pausa la reproduccion.
+ · Pitido de inicio/fin, transcripcion parcial en vivo y aviso de silencio.
+ · Tres niveles de claridad: off / normal / max.
+ · Reglas por instancia con prioridad determinista.
+ · Numero extraido despues de la frase, no de toda el habla.
+ · parse() valida la palabra de activacion antes de recortar.
+ · once() devuelve el resultado real del permiso.
+ · warmup() para pedir el microfono antes de tiempo.
+ · history con las ultimas 40 transcripciones y sus alternativas.
+ · Nuevos comandos: wakeword, clarity. Nuevos eventos: voice:session,
+   voice:clarity, voice:wake, voice:silence.
+
+8.4.1 - Unificacion: voz dentro del nucleo, sin add-on. Correcciones de los
+        '\n' de subtitulos y del regex del puerto serie (SyntaxError), reglas
+        por instancia, prioridad de frases, seccion de voz antes del pie.
 
 8.4.0 - Control por voz (Web Speech API) en espanol e ingles.
 
@@ -748,19 +807,20 @@ CHANGELOG
 
 
 --------------------------------------------------------------------------------
-MIGRACION DESDE 8.4.0
+MIGRACION DESDE 8.4.0 / 8.4.1
 --------------------------------------------------------------------------------
 La API es identica. Todo lo de 8.3.x sigue funcionando igual. Solo hace falta:
 
 1. ELIMINAR el add-on qplay.voice.js (bloque pegado al final o <script> aparte).
-   La 8.4.1 ya trae la voz. Dejar el add-on rompe los reproductores nuevos:
-   define 'voice' como getter sin setter y el constructor hace this.voice = ...
-   -> TypeError en modo estricto.
+   La 8.4.2 ya trae la voz. Dejar el add-on rompe los reproductores nuevos.
 
-2. Tres cambios de comportamiento (correcciones, no de firma):
-   - addCommand() ahora es por instancia, no global.
-   - "play pausa" -> toggle (antes daba play).
-   - voice.once() devuelve false si el permiso falla.
+2. Cambiar la palabra que decis: ahora es «Remanso», no «QPlay».
+   Las formas viejas siguen aceptandose por compatibilidad.
+   Para desactivarlas: player.voice.useLegacy = false.
+
+3. Si algo no matchea, mira player.voice.history y agrega la variante exacta
+   con player.voice.addWakeWord(). O subi la claridad:
+   player.voice.clarity('max').
 
 
 --------------------------------------------------------------------------------
