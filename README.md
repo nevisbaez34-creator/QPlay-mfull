@@ -1,10 +1,11 @@
 ================================================================================
-QPLAY.JS 8.4.2
+QPLAY.JS 8.5.0
 ================================================================================
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
 Deteccion de formatos 100% dinamica (sin listas fijas), cola editable, calidad
 HLS/DASH, ecualizador, grabacion, subtitulos multipista, Bluetooth, mandos,
-Media Session, visualizador, memoria, P2P y CONTROL POR VOZ «REMANSO».
+Media Session, visualizador, memoria, P2P, control por voz «REMANSO» e
+INSIGNIA ESTACIONAL nativa (codorniz SVG que cambia sola segun la fecha).
 Un archivo. Cero dependencias obligatorias. Licencia MIT.
 
 CALIDAD PARAGUAYA 🇵🇾
@@ -20,20 +21,20 @@ Dependencias:  0
 CDN
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.4.2/qplay.mfull.js
+https://unpkg.com/qplayjs@8.5.0/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
 INSTALACION
 --------------------------------------------------------------------------------
 Opcion A - CDN:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
 
 Opcion B - npm:
 npm install qplayjs
@@ -43,10 +44,10 @@ import QPlay from 'qplayjs';        // ESM via bundler
 
 Requiere entorno con DOM (navegador). No apto para SSR ni Node puro.
 
-IMPORTANTE: la voz ya viene integrada en el nucleo. Si venias de la 8.4.0 con
-el add-on qplay.voice.js pegado al final o cargado aparte, ELIMINALO. Deja de
-hacer falta y rompe los reproductores nuevos (define voice como getter sin
-setter y el constructor asigna this.voice).
+IMPORTANTE: desde la 8.5.0 la voz y la insignia viven dentro del nucleo.
+Si venias de la 8.4.0 con el add-on qplay.voice.js o con el bloque de insignia
+pegado al final, ELIMINALOS. Dejan de hacer falta y rompen los reproductores
+nuevos (definen voice como getter sin setter y el constructor asigna this.voice).
 
 
 --------------------------------------------------------------------------------
@@ -55,7 +56,7 @@ INICIO RAPIDO
 Con JavaScript:
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -63,7 +64,7 @@ Con JavaScript:
 Sin escribir JavaScript:
 
 <div data-qplay-src="musica.opus" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.4.2/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
 
 Con todo activado:
 
@@ -78,6 +79,9 @@ const player = new QPlay('#player', {
   resume: true,           // retoma cada fuente donde la dejaste
   visualizer: true,       // espectro en modo audio
   voiceClarity: 'max',    // maxima claridad de reconocimiento
+  watermark: true,        // insignia estacional
+  watermarkSize: 18,      // tamaño de uña
+  halloweenFrom: 25,      // araña desde el 25 de octubre
   uiAccent: '#00f2fe',
   uiLang: 'es'
 });
@@ -154,9 +158,12 @@ resume ......................... false. Reanudar la posicion guardada.
 persistKey ..................... 'qplay'. Prefijo de claves de almacenamiento.
 visualizer ..................... false. Visualizador de audio.
 uiLang ......................... 'es'. Idioma de la interfaz ('es' o 'en').
-voiceLang ...................... ''. Idioma de voz ('es-ES', 'en-US'...).
-                                 Vacio = sigue a uiLang.
+voiceLang ...................... ''. Idioma de voz. Vacio = sigue a uiLang.
 voiceClarity ................... 'normal'. 'off' | 'normal' | 'max'.
+watermark ...................... true. Insignia estacional. false la quita.
+watermarkSize .................. 18. Px de la insignia (12 a 48).
+watermarkSeason ................ 'auto'. 'quail'|'flag'|'spider'|'santa'|'auto'.
+halloweenFrom .................. 25. Dia de octubre desde el que sale la araña.
 ui ............................. 'auto'. true/'builtin'/'firefox' fuerza la skin;
                                  false/'native'/'none'/'off' la desactiva.
 uiAccent ....................... '#0a84ff'. Color de acento.
@@ -175,7 +182,7 @@ detectKind(source, forcedMime?) . Promise<{category, mime}>. Clasifica sin carga
 QPlay.canPlay(mime) ............. 'probably' | 'maybe' | '' (estatico).
 isCrossOriginUrl(url) ........... boolean.
 buildCorsSafeHlsConfig() ........ object. Config hls.js sin credenciales.
-QPlay.version ................... '8.4.2'
+QPlay.version ................... '8.5.07'
 
 REPRODUCCION
 play() .......................... Promise. SIEMPRE devuelve Promise, incluso sin
@@ -259,6 +266,18 @@ VISUALIZADOR
 setVisualizer(on) ............... boolean. Espectro con AnalyserNode.
                                 Solo en modo audio. Requiere CORS.
 
+INSIGNIA
+refreshWatermark() .............. Element | null. Redibuja segun fecha y opciones.
+setWatermark(on) ................ boolean. Muestra u oculta la insignia.
+setWatermarkSeason(s) ........... string. 'auto'|'quail'|'flag'|'spider'|'santa'.
+setWatermarkSize(px) ............ number. 12 a 48 px.
+setWatermarkDate(d) ............. { fecha, temporada }. Simula una fecha.
+                                null vuelve a la fecha real.
+setHalloweenFrom(day) ........... number. 1 a 31.
+QPlay.watermarkSeasons .......... ['quail','flag','spider','santa'] (estatico).
+QPlay.watermarkSeasonOf(d, from) string. Temporada de esa fecha (estatico).
+QPlay.watermarkArt(season, size) string SVG suelto (estatico).
+
 MEDIA SESSION
 enableMediaSession() ............ boolean. Auriculares, pantalla de bloqueo.
 disableMediaSession() ........... boolean.
@@ -275,7 +294,69 @@ CICLO DE VIDA
 destroy() ....................... Libera TODO: medio, nodos Web Audio, blob URLs
                                 (medio y subtitulos), listeners, AbortController,
                                 ResizeObserver, temporizadores, visualizador,
-                                microfono, UI, Bluetooth, mandos y P2P.
+                                microfono, insignia y su registro, UI, Bluetooth,
+                                mandos y P2P.
+
+
+--------------------------------------------------------------------------------
+INSIGNIA ESTACIONAL  🐦
+--------------------------------------------------------------------------------
+Parte del motor desde la 8.5.0. No es un plugin ni un bloque pegado: el arte,
+las temporadas, el reloj y la limpieza viven dentro de qplay.mfull.js.
+
+QUE SE VE
+Una codorniz SVG de 18 px (tamaño de uña) arriba a la izquierda, que cambia
+sola segun la fecha:
+
+  1 – 31 de mayo ............... bandera paraguaya (estrella y laurel)
+  25 – 31 de octubre ........... araña colgando de su hilo, se balancea
+  1 – 31 de diciembre .......... codorniz con mini gorrito rojo y pompon
+  resto del año ................ codorniz
+
+El 25 es configurable: con halloweenFrom: 31 la araña sale solo el 31.
+
+CAMBIA SOLA
+Un unico reloj interno consulta el dia cada 20 segundos y reverifica al instante
+en visibilitychange, focus y pageshow. Si el dia cambio y la temporada es otra,
+redibuja la insignia sin recargar ni llamar a nada. Sobrevive a pestaña en
+segundo plano y a suspension del equipo.
+
+Un solo reloj para todas las instancias: si tenes cinco reproductores, no hay
+cinco timers. Cada destroy() saca su instancia del registro.
+
+OJO CON EL 30 → 31 DE OCTUBRE
+Los dos dias caen dentro de la ventana de Halloween, asi que la araña se queda
+y no vas a ver ningun cambio. Los saltos reales son:
+  31 oct → 1 nov ............... araña → codorniz
+  30 nov → 1 dic ............... codorniz → gorrito
+  30 abr → 1 may ............... codorniz → bandera
+  31 may → 1 jun ............... bandera → codorniz
+
+PROBAR SIN ESPERAR EL CALENDARIO
+player.setWatermarkDate('2026-05-01');   // { temporada: 'flag' }
+player.setWatermarkDate('2026-10-31');   // { temporada: 'spider' }
+player.setWatermarkDate('2026-11-01');   // { temporada: 'quail' }
+player.setWatermarkDate('2026-12-01');   // { temporada: 'santa' }
+player.setWatermarkDate(null);           // vuelve a la fecha real
+
+player.setWatermarkSeason('spider');     // forzar sin tocar la fecha
+player.setWatermarkSeason('auto');       // que mande el reloj
+player.setWatermarkSize(24);
+player.setWatermark(false);              // sin insignia
+player.setHalloweenFrom(31);             // araña solo el 31
+
+REUTILIZAR EL ARTE FUERA DEL REPRODUCTOR
+QPlay.watermarkArt('santa', 64)          // string SVG, lo pegas donde quieras
+QPlay.watermarkSeasonOf(new Date(), 25)  // 'quail' | 'flag' | 'spider' | 'santa'
+QPlay.watermarkSeasons                   // lista de temporadas
+
+DETALLES
+- pointer-events: none: nunca tapa los controles.
+- Sin texto: el aria-label lleva marca y version, sigue siendo accesible.
+- z-index 4, por debajo de la skin (5) y del overlay de arrastre (7).
+- Animaciones suaves, todas apagadas con prefers-reduced-motion.
+- Evento watermarkchange { enabled, season } en cada cambio.
+- En la skin: menu → Ajustes → Insignia / Temporada / Tamaño.
 
 
 --------------------------------------------------------------------------------
@@ -382,26 +463,6 @@ ALCANCE
 addCommand() y addWakeWord() son POR INSTANCIA. Si tenes dos reproductores,
 agregalos en cada uno.
 
-EVENTOS DE VOZ
-voice:listening ... { active, lang, wake }
-voice:state ....... { listening, lang, supported, clarity }
-voice:session ..... { n }  numero de sesion (util para diagnosticar reinicios)
-voice:clarity ..... { level, duck, pauseWhileListening, cue, alternatives, ... }
-voice:wake ........ { name, words }
-voice:transcript .. { transcript, alternatives, confidence }
-voice:detected .... { transcript, wakeWord, exact, confidence }
-voice:command ..... { phrase, command, transcript }
-voice:unknown ..... { transcript, reason? }
-voice:silence ..... { ms }
-voice:error ....... { error, message }
-
-ERRORES DE VOZ
-VOICE_NOT_SUPPORTED ....... Firefox: usa el campo de texto.
-VOICE_PERMISSION_DENIED ... Permiso denegado (se detiene solo).
-not-allowed ............... Igual, a nivel de motor.
-network ................... Sin conexion al servicio del navegador.
-no-speech ................. Silencio (se ignora, sigue escuchando).
-
 DIAGNOSTICO
 player.on('voice:transcript', d => console.log(d.alternatives, d.confidence));
 player.on('voice:unknown', d => console.log('no matcheo:', d.transcript));
@@ -440,9 +501,18 @@ persistchange .......... { enabled }
 resumechange ........... { enabled }
 savedstatecleared ...... { }
 visualizerchange ....... { enabled }
-voice:listening / voice:state / voice:session / voice:clarity / voice:wake /
-voice:transcript / voice:detected / voice:command / voice:unknown /
-voice:silence / voice:error
+watermarkchange ........ { enabled, season }
+voice:listening ........ { active, lang, wake }
+voice:state ............ { listening, lang, supported, clarity }
+voice:session .......... { n }
+voice:clarity .......... { level, duck, pauseWhileListening, cue, alternatives }
+voice:wake ............. { name, words }
+voice:transcript ....... { transcript, alternatives, confidence }
+voice:detected ......... { transcript, wakeWord, exact, confidence }
+voice:command .......... { phrase, command, transcript }
+voice:unknown .......... { transcript, reason? }
+voice:silence .......... { ms }
+voice:error ............ { error, message }
 audiooutputs / audiooutputchange / audiooutputlost
 uienabled / uidisabled
 bt:connected / bt:disconnected / bt:lost ... { name, id }
@@ -488,7 +558,7 @@ Abrir .............. archivo local, URL, arrastrar y pegar
 Control por voz .... toggle, idioma, claridad, escuchar 6 s, probar frase
 Bluetooth y mandos . BLE, serie, Media Session, gamepad
 Compartir (P2P) .... enlace, conectar por ID, desconectar
-Ajustes ............ recordar preferencias, reanudar, borrar datos guardados
+Ajustes ............ memoria, reanudar, insignia, temporada, tamaño, borrar datos
 
 ATAJOS DE TECLADO
 Espacio / k ....... Play/Pausa         m ............ Silencio
@@ -513,9 +583,14 @@ USO DECLARATIVO SIN JAVASCRIPT
      data-qplay-voice
      data-qplay-voice-lang="es-ES"
      data-qplay-clarity="max"
+     data-qplay-watermark-size="18"
+     data-qplay-watermark-season="auto"
+     data-qplay-halloween-from="25"
      data-qplay-lang="es"
      data-qplay-accent="#00f2fe"
      style="width:640px;height:360px"></div>
+
+Para ocultar la insignia: data-qplay-no-watermark
 
 Botones propios (desactivan la skin integrada en modo auto):
 <button data-qplay-action="toggle">Play/Pausa</button>
@@ -524,11 +599,13 @@ Botones propios (desactivan la skin integrada en modo auto):
 <button data-qplay-action="voice">Control por voz</button>
 <button data-qplay-action="voiceonce" data-qplay-value="6">Escuchar 6 s</button>
 <button data-qplay-action="say" data-qplay-value="Remanso siguiente">Probar</button>
+<button data-qplay-action="markseason" data-qplay-value="santa">Gorrito</button>
 
 Atributos: data-qplay-src (una URL o varias separadas por |), data-qplay-autoplay,
 data-qplay-muted, data-qplay-loop, data-qplay-persist, data-qplay-resume,
 data-qplay-visualizer, data-qplay-voice, data-qplay-voice-lang, data-qplay-clarity,
-data-qplay-lang, data-qplay-ui-mode, data-qplay-accent.
+data-qplay-no-watermark, data-qplay-watermark-size, data-qplay-watermark-season,
+data-qplay-halloween-from, data-qplay-lang, data-qplay-ui-mode, data-qplay-accent.
 Botones: data-qplay-action, data-qplay-value, data-qplay-for="#selector".
 Para nodos agregados dinamicamente: QPlay.autoInit(contenedor).
 El auto-init global corre solo en DOMContentLoaded.
@@ -575,6 +652,11 @@ voicelang:xx-XX ............. Cambia idioma de voz
 wakeword:Remanso ............ Cambia la palabra de activacion
 clarity:off|normal|max ...... Nivel de claridad del reconocimiento
 say:frase ................... Interpreta una frase de voz
+watermark[:on|off] .......... Muestra u oculta la insignia
+markseason:TEMPORADA ........ auto|quail|flag|spider|santa
+marksize:N .................. Tamaño de la insignia en px
+markdate:YYYY-MM-DD ......... Simula fecha (vacio = fecha real)
+halloweenfrom:N ............. Dia de octubre desde el que sale la araña
 
 Valores invalidos lanzan QPlay.Error('BAD_VALUE'); comandos desconocidos,
 'UNKNOWN_COMMAND'.
@@ -665,13 +747,24 @@ Disponibles: --qp-accent, --qp-bg, --qp-fg, --qp-muted, --qp-hover, --qp-track,
 Clases utiles: .qplay, .qplay-ui, .qplay-viz, .qplay-auto-watermark.
 El contenedor marca data-qplay-kind="audio|video|image", data-drop="1" al
 arrastrar archivos y data-drop-label con el texto del overlay.
+La insignia marca data-season="quail|flag|spider|santa".
 
-QUITAR LA MARCA DE AGUA (.qplay-auto-watermark)
+QUITAR LA INSIGNIA (.qplay-auto-watermark)
+Al crear el reproductor:
+  new QPlay('#player', { src: 'x.mp3', watermark: false });
+
+En caliente:
+  player.setWatermark(false);   // la quita
+  player.setWatermark(true);    // la trae de vuelta
+
 Por CSS (una linea, vale para todos los reproductores):
   .qplay-auto-watermark { display: none !important; }
 
-Por JavaScript (por instancia):
+Por JavaScript directo:
   player._watermark?.remove();
+
+Declarativo:
+  <div data-qplay-src="x.mp3" data-qplay-no-watermark></div>
 
 QUITAR LA INTERFAZ INTEGRADA (.qplay-ui)
 Al crear el reproductor:
@@ -722,6 +815,7 @@ COMPATIBILIDAD DE NAVEGADORES
 Funcion                          Chrome/Edge   Firefox      Safari        Opera
 Audio/video/imagen + deteccion   Si            Si           Si            Si
 Skin, cola, EQ, comandos         Si            Si           Si            Si
+Insignia estacional SVG          Si            Si           Si            Si
 HLS                              Si (hls.js)   Si (hls.js)  Si (nativo)   Si (hls.js)
 DASH                             Si            Si           Segun MSE     Si
 Calidad HLS/DASH                 Si            Si           Segun motor   Si
@@ -749,6 +843,9 @@ el equipo segun idioma y version. Para procesamiento 100% local hace falta un
 motor aparte (Vosk / Whisper WASM). El campo de texto y voice.parse() son
 locales siempre.
 
+INSIGNIA: la fecha se lee del reloj del sistema, en el dispositivo. No se
+consulta ningun servidor ni se guarda la fecha en ningun lado.
+
 P2P: usa la señalizacion publica de PeerJS (configurable con peerConfig).
 BLE, puerto serie, microfono y seleccion de salida requieren permisos
 explicitos del usuario y HTTPS.
@@ -758,25 +855,32 @@ Las preferencias con persist:true se guardan solo en el localStorage del usuario
 --------------------------------------------------------------------------------
 CHANGELOG
 --------------------------------------------------------------------------------
+8.5.07 - Insignia nativa (continuacion de la linea 8.5)
+ · La insignia deja de ser un bloque pegado y pasa a ser parte de la clase:
+   arte SVG, temporadas, reloj y limpieza viven dentro del nucleo.
+ · Codorniz de 18 px en vez de la burbuja de texto "QPlay v8.x".
+ · Mayo → bandera paraguaya · 25–31 oct → araña · diciembre → gorrito.
+ · Reloj a prueba de suspension: intervalo de 20 s + visibilitychange + focus
+   + pageshow. Un solo reloj para todas las instancias.
+ · Opciones: watermark, watermarkSize, watermarkSeason, halloweenFrom.
+ · API: refreshWatermark, setWatermark, setWatermarkSeason, setWatermarkSize,
+   setWatermarkDate, setHalloweenFrom.
+ · Estaticos: QPlay.watermarkArt, watermarkSeasonOf, watermarkSeasons.
+ · Comandos: watermark, markseason, marksize, markdate, halloweenfrom.
+ · Evento watermarkchange. Controles en el menu → Ajustes.
+ · Declarativo: data-qplay-no-watermark, -watermark-size, -watermark-season,
+   -halloween-from.
+
 8.4.2 - Remanso y voz clara
- · «Kiupley» -> «REMANSO»: palabra de diccionario, tres silabas, transcripcion
-   estable. Se aceptan remanzo / re manso / remaso y las formas viejas de QPlay.
- · Matching difuso por distancia de edicion (tolerancia configurable).
- · Confianza minima 0: ya no se descartan comandos validos en silencio.
- · 5 alternativas por frase: se prueban todas hasta encontrar comando.
- · El indice de resultado se resetea en cada arranque, incluido el
-   auto-reinicio: era la causa principal de "a veces no entiende".
- · Ducking del audio mientras escucha; en modo max se pausa la reproduccion.
- · Pitido de inicio/fin, transcripcion parcial en vivo y aviso de silencio.
+ · «Kiupley» → «REMANSO»: palabra de diccionario, transcripcion estable.
+ · Matching difuso por distancia de edicion.
+ · Confianza minima 0; 5 alternativas por frase.
+ · El indice de resultado se resetea en cada arranque: era la causa principal
+   de "a veces no entiende".
+ · Ducking del audio; en modo max se pausa la reproduccion.
+ · Pitido, transcripcion parcial y aviso de silencio.
  · Tres niveles de claridad: off / normal / max.
- · Reglas por instancia con prioridad determinista.
- · Numero extraido despues de la frase, no de toda el habla.
- · parse() valida la palabra de activacion antes de recortar.
- · once() devuelve el resultado real del permiso.
- · warmup() para pedir el microfono antes de tiempo.
- · history con las ultimas 40 transcripciones y sus alternativas.
- · Nuevos comandos: wakeword, clarity. Nuevos eventos: voice:session,
-   voice:clarity, voice:wake, voice:silence.
+ · warmup() e history con las ultimas 40 transcripciones.
 
 8.4.1 - Unificacion: voz dentro del nucleo, sin add-on. Correcciones de los
         '\n' de subtitulos y del regex del puerto serie (SyntaxError), reglas
@@ -807,19 +911,24 @@ CHANGELOG
 
 
 --------------------------------------------------------------------------------
-MIGRACION DESDE 8.4.0 / 8.4.1
+MIGRACION DESDE 8.4.x
 --------------------------------------------------------------------------------
-La API es identica. Todo lo de 8.3.x sigue funcionando igual. Solo hace falta:
+La API de reproduccion es identica. Todo lo de 8.3.x sigue funcionando igual.
+Solo hace falta:
 
-1. ELIMINAR el add-on qplay.voice.js (bloque pegado al final o <script> aparte).
-   La 8.4.2 ya trae la voz. Dejar el add-on rompe los reproductores nuevos.
+1. ELIMINAR los bloques pegados al final: qplay.voice.js y el bloque de
+   insignia. La 8.5.07 ya trae todo adentro. Dejarlos rompe los reproductores
+   nuevos (definen voice como getter sin setter y el constructor asigna).
 
 2. Cambiar la palabra que decis: ahora es «Remanso», no «QPlay».
    Las formas viejas siguen aceptandose por compatibilidad.
    Para desactivarlas: player.voice.useLegacy = false.
 
-3. Si algo no matchea, mira player.voice.history y agrega la variante exacta
-   con player.voice.addWakeWord(). O subi la claridad:
+3. La burbuja de texto desaparece. Si la querias visible, no hay opcion para
+   volver a ella: ahora es SVG. Para ocultar la insignia: watermark: false.
+
+4. Si algo de voz no matchea, mira player.voice.history y agrega la variante
+   exacta con player.voice.addWakeWord(). O subi la claridad:
    player.voice.clarity('max').
 
 
