@@ -1,4 +1,23 @@
 ================================================================================
+# QPlay.js
+
+Reproductor multimedia universal con detección dinámica de formatos, voz «Remanso», insignia estacional y plugin de anuncios VAST.
+
+## Instalación
+
+### CDN
+
+```html
+<!-- Núcleo -->
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js"></script>
+
+<!-- Anuncios (opcional) -->
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay-vast.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay-ads.js"></script>
+
+<!-- Google IMA (opcional, requiere qplay-ads.js) -->
+<script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay-ima.js"></script>
 QPLAY.JS 8.5.1
 ================================================================================
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
