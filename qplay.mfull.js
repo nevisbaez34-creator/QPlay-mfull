@@ -1,5 +1,5 @@
 /**
-QPlay.js 8.5.0 — qplay.mfull.js (archivo único, todo nativo)
+QPlay.js 8.5.1 — qplay.mfull.js (archivo único, todo nativo)
 Reproductor multimedia universal + voz «Remanso» + insignia estacional integrada.
 
 8.5.0 — La insignia es parte del motor
@@ -17,7 +17,7 @@ memoria, drag&drop, Media Session, salida de audio, Bluetooth/BLE/serie/mandos,
 P2P y skin integrada.
 
 Uso mínimo: new QPlay('#player', { src: 'musica.opus' });
-© Quail Software 2026 · MIT · Calidad paraguaya 🇵🇾
+© Quail Software 2027 · MIT · Calidad paraguaya 🇵🇾
 */
 (function(global){'use strict';
 
@@ -47,7 +47,7 @@ return{SEASONS,LABEL,svg,seasonOf,styles,LIVE,watch,check};
 class QPlayError extends Error{constructor(code,message,cause){super(message);this.name='QPlayError';this.code=code;if(cause!==undefined)this.cause=cause}}
 
 class QPlay{
-static get version(){return'8.5.0'}
+static get version(){return'8.5.1'}
 static get watermarkSeasons(){return MARK.SEASONS.slice()}
 static watermarkArt(season='quail',size=18){return MARK.svg(season,Math.max(12,Math.min(96,size|0||18)))}
 static watermarkSeasonOf(date=new Date(),halloweenFrom=25){return MARK.seasonOf(date,halloweenFrom)}
@@ -1099,7 +1099,7 @@ this._toggleRow('quail','Insignia',q.options.watermark!==!1,()=>q.setWatermark(q
 this._selectRow('Temporada',SEASON_LABELS.map(([value,label])=>({value,label:t(label)})),q.options.watermarkSeason||'auto',x=>q.setWatermarkSeason(x),q.options.watermark===!1),
 this._rangeRow('Tamaño',{min:12,max:48,step:1,value:q.options.watermarkSize||18,show:x=>x+' px',disabled:q.options.watermark===!1,onInput:x=>q.setWatermarkSize(x)}),
 this._btnRow('trash','Borrar datos guardados',{onClick:()=>q.clearSavedState()})]));
-rows.push(el('div',{class:'qp-note',text:'QPlay '+QPlay.version+' · © Quail Software 2026'}));
+rows.push(el('div',{class:'qp-note',text:'QPlay '+QPlay.version+' · © Quail Software 2027'}));
 m.replaceChildren(...rows.flat().filter(Boolean));m.scrollTop=keep}
 }
 return{QPlayUI,injectStyles,LANGS}})();
