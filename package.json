@@ -6,6 +6,9 @@
   "files": [
     "qplay.mfull.js",
     "LICENSE",
+    "qplay-ads.js",
+    "qplay-ima.js",
+    "qplay-vast.js",
     "README.md"
   ],
   "repository": {
