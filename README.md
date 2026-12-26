@@ -12,7 +12,6 @@ Reproductor multimedia universal con detección dinámica de formatos, voz «Rem
 <script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js"></script>
 
 <!-- Anuncios (opcional) -->
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay-vast.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay-ads.js"></script>
 
 <!-- Google IMA (opcional, requiere qplay-ads.js) -->
@@ -40,20 +39,20 @@ Dependencias:  0
 CDN
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.5.2/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.5.1/qplay.mfull.js
+https://unpkg.com/qplayjs@8.5.2/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
 INSTALACION
 --------------------------------------------------------------------------------
 Opcion A - CDN:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.2/qplay.mfull.js"></script>
 
 Opcion B - npm:
 npm install qplayjs
@@ -75,7 +74,7 @@ INICIO RAPIDO
 Con JavaScript:
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.2/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -83,7 +82,7 @@ Con JavaScript:
 Sin escribir JavaScript:
 
 <div data-qplay-src="musica.opus" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.2/qplay.mfull.js"></script>
 
 Con todo activado:
 
