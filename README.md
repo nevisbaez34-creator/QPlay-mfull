@@ -1,5 +1,5 @@
 ================================================================================
-QPLAY.JS 8.5.0
+QPLAY.JS 8.5.1
 ================================================================================
 Reproductor multimedia universal en un solo archivo: audio, video e imagen.
 Deteccion de formatos 100% dinamica (sin listas fijas), cola editable, calidad
@@ -21,20 +21,20 @@ Dependencias:  0
 CDN
 --------------------------------------------------------------------------------
 jsDelivr (version exacta):
-https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js
+https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js
 
 jsDelivr (siempre la ultima 8.x, no se desactualiza con los parches):
 https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js
 
 unpkg:
-https://unpkg.com/qplayjs@8.5.0/qplay.mfull.js
+https://unpkg.com/qplayjs@8.5.1/qplay.mfull.js
 
 
 --------------------------------------------------------------------------------
 INSTALACION
 --------------------------------------------------------------------------------
 Opcion A - CDN:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
 
 Opcion B - npm:
 npm install qplayjs
@@ -56,7 +56,7 @@ INICIO RAPIDO
 Con JavaScript:
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -64,7 +64,7 @@ Con JavaScript:
 Sin escribir JavaScript:
 
 <div data-qplay-src="musica.opus" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.5.1/qplay.mfull.js"></script>
 
 Con todo activado:
 
@@ -476,6 +476,72 @@ frases sin microfono.
 
 
 --------------------------------------------------------------------------------
+PLUGIN DE ANUNCIOS · qplay-ads.js (v9, febrero-marzo 2027)
+--------------------------------------------------------------------------------
+Plugin separado para monetizacion. Se carga bajo demanda, no toca el nucleo.
+
+INSTALACION
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9/qplay-ads.js"></script>
+
+API
+player.ads.request(vastUrl) ............. Carga y reproduce anuncio VAST
+player.ads.disable() .................... Desactiva anuncios (usuarios premium)
+player.ads.skip() ....................... Salta el anuncio actual (si es skippable)
+player.ads.getCurrent() ................. Info del anuncio activo o null
+player.ads.isRunning() .................. boolean. Hay anuncio reproduciendose
+
+EVENTOS
+ads:start ............... { type: 'pre-roll'|'mid-roll'|'post-roll' }
+ads:end ................. { type, duration }
+ads:skip ................ { type, watched }
+ads:error ............... { type, code, message }
+ads:impression .......... { type, trackingUrls }
+ads:click ............... { type, clickThroughUrl }
+ads:quartile ............ { type, quartile: 25|50|75|100 }
+
+TIPOS DE ANUNCIOS
+- Pre-roll: antes del contenido (default)
+- Post-roll: al final del contenido
+- Mid-roll: durante el contenido (requiere puntos de insercion en HLS/DASH)
+- Companion ads: banners laterales sincronizados (v9.1)
+
+ESTANDARES
+- VAST 4.0 nativo (parser propio, ~8 KB, sin dependencias)
+- VPAID 2.0 (anuncios interactivos)
+- Google IMA SDK (plugin aparte qplay-ads-ima.js, v9.2)
+
+EJEMPLO
+const player = new QPlay('#player', { src: 'video.mp4' });
+
+// Cargar anuncio pre-roll
+await player.ads.request('https://adserver.com/vast.xml');
+
+// Eventos
+player.on('ads:start', ({ type }) => console.log('Anuncio:', type));
+player.on('ads:quartile', ({ quartile }) => console.log(quartile + '% visto'));
+
+// Usuario premium: sin anuncios
+player.ads.disable();
+
+CONFIGURACION
+player.ads.configure({
+  skipAfter: 5,           // segundos antes de poder saltar (0 = no skippable)
+  timeout: 10000,         // ms para cargar el anuncio
+  fallback: 'continue',   // 'continue' | 'pause' | 'error' si falla el anuncio
+  companionSlot: '#ad'    // selector CSS para companion ads
+});
+
+NOTAS
+- Los anuncios se reproducen en el mismo <video> del contenido
+- No hay doble buffering: el anuncio reemplaza temporalmente el contenido
+- El ecualizador y visualizador se pausan durante el anuncio
+- Los mid-rolls requieren puntos de insercion en el manifest HLS/DASH
+- VAST nativo funciona sin internet (una vez cargado el XML)
+- IMA SDK requiere conexion a servidores de Google
+
+
+--------------------------------------------------------------------------------
 EVENTOS
 --------------------------------------------------------------------------------
 const off = player.on('timeupdate', ({ currentTime, duration, progress }) => {});
@@ -513,6 +579,7 @@ voice:command .......... { phrase, command, transcript }
 voice:unknown .......... { transcript, reason? }
 voice:silence .......... { ms }
 voice:error ............ { error, message }
+ads:start / ads:end / ads:skip / ads:error / ads:impression / ads:click / ads:quartile
 audiooutputs / audiooutputchange / audiooutputlost
 uienabled / uidisabled
 bt:connected / bt:disconnected / bt:lost ... { name, id }
@@ -534,7 +601,7 @@ SUBTITLE_LOAD_FAILED, VOICE_NOT_SUPPORTED, VOICE_PERMISSION_DENIED,
 BT_UNSUPPORTED, BT_CANCELLED, BT_FAILED, BT_CONNECT_FAILED, SERIAL_UNSUPPORTED,
 GAMEPAD_UNSUPPORTED, SINK_UNSUPPORTED, SINK_FAILED, PICKER_UNSUPPORTED,
 BAD_VALUE, UNKNOWN_COMMAND, PEER_UNAVAILABLE, PEER_ERROR, INVALID_PEER_ID,
-ACTION_FAILED, BT_COMMAND.
+ACTION_FAILED, BT_COMMAND, ADS_LOAD_FAILED, ADS_TIMEOUT, ADS_VAST_ERROR.
 Todos son instancias de QPlay.Error con propiedad .code.
 
 
@@ -846,6 +913,10 @@ locales siempre.
 INSIGNIA: la fecha se lee del reloj del sistema, en el dispositivo. No se
 consulta ningun servidor ni se guarda la fecha en ningun lado.
 
+ADS: los anuncios VAST pueden incluir tracking pixels y beacons que reportan
+impresiones y clics al servidor del anunciante. QPlay no controla eso: es el
+estandar de la industria. Los companion ads cargan iframes externos.
+
 P2P: usa la señalizacion publica de PeerJS (configurable con peerConfig).
 BLE, puerto serie, microfono y seleccion de salida requieren permisos
 explicitos del usuario y HTTPS.
@@ -933,6 +1004,23 @@ Solo hace falta:
 
 
 --------------------------------------------------------------------------------
+ROADMAP
+--------------------------------------------------------------------------------
+v9 (febrero-marzo 2027):
+ · qplay-ads.js: plugin de anuncios VAST nativo (pre-roll, post-roll, skip)
+ · qplay-ads-ima.js: integracion con Google IMA SDK (opcional)
+ · Companion ads: banners laterales sincronizados
+ · Mid-roll ads: puntos de insercion en HLS/DASH
+ · qplay-drm.js: plugin DRM (Widevine, FairPlay) - solo si hay contenido premium
+
+v10 (segundo semestre 2027):
+ · Editor de cola avanzado (filtros, busqueda, estadisticas)
+ · Modo karaoke (letras sincronizadas LRC)
+ · Integracion con servicios de streaming (Spotify Connect, Chromecast)
+ · Temas de UI personalizables (dark, light, alto contraste)
+
+
+--------------------------------------------------------------------------------
 LICENCIA (MIT)
 --------------------------------------------------------------------------------
 MIT License
@@ -969,4 +1057,5 @@ hls.js (Apache-2.0), dash.js (BSD-3-Clause), PeerJS (MIT).
 
 Demo: https://rmi-qplay.pages.dev
 npm:  https://www.npmjs.com/package/qplayjs
+GitHub: https://github.com/quailsoftware/qplayjs
 ================================================================================
