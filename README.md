@@ -1,4 +1,4 @@
-QPlay.js 9.0.1
+# QPlay.js 9.0.1 #
 Reproductor multimedia universal con detección dinámica de formatos, voz «Remanso», insignia estacional y plugin de anuncios VAST. UI clásica rediseñada.
 
 Calidad paraguaya - Hecho en Paraguay para todo el mundo.
