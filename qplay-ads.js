@@ -1,17 +1,9 @@
 /**
- * QPlay Ads Plugin v1.1
+ * QPlay Ads Plugin v1.2
  * Plugin de anuncios VAST para QPlay.js
- * Parser VAST nativo integrado (sin dependencias externas).
+ * Parser VAST nativo integrado.
  * 
- * Carga:
- *   <script src="qplay.mfull.js"></script>
- *   <script src="qplay-ads.js"></script>
- * 
- * Uso:
- *   const player = new QPlay('#player', { src: 'video.mp4' });
- *   await player.ads.request('https://adserver.com/vast.xml');
- * 
- * © Quail Software 2027 · MIT
+ * © 2027 Quail Software · MIT
  */
 (function(global) {
 'use strict';
@@ -124,7 +116,8 @@ class QPlayAds {
     this._originalTime = 0;
     this._quartiles = { 25: false, 50: false, 75: false, 100: false };
     this._skipTimeout = null;
-    this._progressInterval = null;
+    this._skipRaf = null;
+    this._progressRaf = null;
   }
 
   configure(opts) {
@@ -224,15 +217,17 @@ class QPlayAds {
     } catch (_) {}
   }
 
+  // FIX Bug 5: rAF con cancelación
   _setupSkip(skipoffset) {
     const el = this.player.activeElement;
     if (!el) return;
 
     const checkSkip = () => {
+      if (!this.isRunning || !this.current) return;
       if (el.currentTime >= skipoffset) {
         this.player._emit('ads:skippable', { type: this.current.type });
       } else {
-        requestAnimationFrame(checkSkip);
+        this._skipRaf = requestAnimationFrame(checkSkip);
       }
     };
     checkSkip();
@@ -243,7 +238,7 @@ class QPlayAds {
     if (!el) return;
 
     const checkQuartiles = () => {
-      if (!this.isRunning) return;
+      if (!this.isRunning || !this.current) return;
       const progress = (el.currentTime / duration) * 100;
 
       [25, 50, 75, 100].forEach(q => {
@@ -257,7 +252,9 @@ class QPlayAds {
         }
       });
 
-      if (progress < 100) requestAnimationFrame(checkQuartiles);
+      if (progress < 100) {
+        this._progressRaf = requestAnimationFrame(checkQuartiles);
+      }
     };
     checkQuartiles();
 
@@ -270,17 +267,22 @@ class QPlayAds {
     }, { once: true });
   }
 
+  // FIX Bug 5: cancelar rAFs
   _cleanup() {
     this.isRunning = false;
     clearTimeout(this._skipTimeout);
-    cancelAnimationFrame(this._progressInterval);
+    cancelAnimationFrame(this._skipRaf);
+    cancelAnimationFrame(this._progressRaf);
+    this._skipRaf = null;
+    this._progressRaf = null;
   }
 
+  // FIX Bug 6: validar _originalSrc
   _resumeContent() {
-    if (this._originalSrc) {
+    if (this._originalSrc && typeof this._originalSrc === 'string' && this._originalSrc.length > 0) {
       this.player.load(this._originalSrc).then(() => {
         if (this._originalTime > 0) this.player.seek(this._originalTime);
-        this.player.play();
+        this.player.play().catch(() => {});
       }).catch(() => {});
     }
     this._originalSrc = null;
