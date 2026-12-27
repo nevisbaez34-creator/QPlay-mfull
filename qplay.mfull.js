@@ -1,16 +1,17 @@
 /**
- * QPlay.js 8.6.0
+ * QPlay.js 9.0.1
  * Reproductor multimedia universal con detección dinámica de formatos,
  * voz «Remanso», insignia estacional y cola editable.
+ * UI clásica rediseñada con controles tradicionales.
  * 
  * Un archivo. Cero dependencias obligatorias. Licencia MIT.
  * 
- * © 2026 Quail Software · Calidad paraguaya 🇵🇾
+ * © 2027 Quail Software · Calidad paraguaya 🇵🇾
  */
 (function(global) {
 'use strict';
 
-QPlay.version = '8.6.0';
+QPlay.version = '9.0.1';
 
 function QPlay(container, options = {}) {
   if (!(this instanceof QPlay)) return new QPlay(container, options);
@@ -41,18 +42,21 @@ function QPlay(container, options = {}) {
     watermarkSeason: 'auto',
     halloweenFrom: 25,
     ui: 'auto',
-    uiAccent: '#0a84ff',
+    uiAccent: '#00f2fe',
     uiLabels: {},
     btReconnect: true,
     wakeWords: null,
     voiceCommands: null,
-    watermarkSeasons: null
+    watermarkSeasons: null,
+    watermarkArts: null,
+    voicePrefixes: null
   }, options);
   
   this.playlist = [];
   this.currentIndex = -1;
   this.activeElement = null;
   this.isDestroyed = false;
+  this._mediaListeners = [];
   
   this._init();
 }
@@ -76,7 +80,7 @@ QPlay.prototype._createMediaElement = function() {
   this.mediaElement.style.width = '100%';
   this.mediaElement.style.height = '100%';
   this.mediaElement.style.objectFit = this.options.objectFit;
-  this.mediaElement.controls = this.options.controls;
+  this.mediaElement.controls = false;
   this.mediaElement.crossOrigin = this.options.crossOrigin;
   this.mediaElement.muted = this.options.muted;
   this.mediaElement.loop = this.options.loop;
@@ -87,12 +91,13 @@ QPlay.prototype._createMediaElement = function() {
 
 QPlay.prototype._setupEventListeners = function() {
   this._listeners = {};
+  this._mediaListeners = [];
   
-  const events = ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'error'];
+  const events = ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'error', 'loadeddata', 'canplay', 'waiting', 'playing', 'seeked', 'volumechange'];
   events.forEach(event => {
-    this.mediaElement.addEventListener(event, (e) => {
-      this._emit(event, e);
-    });
+    const handler = (e) => this._emit(event, e);
+    this.mediaElement.addEventListener(event, handler);
+    this._mediaListeners.push({ event, handler });
   });
 };
 
@@ -118,7 +123,13 @@ QPlay.prototype.detectKind = async function(source, forcedMime) {
   if (typeof source === 'string') {
     if (source.endsWith('.m3u8')) return { category: 'video', mime: 'application/vnd.apple.mpegurl' };
     if (source.endsWith('.mpd')) return { category: 'video', mime: 'application/dash+xml' };
-    if (source.match(/\.(jpg|jpeg|png|gif|webp|avif|svg)$/i)) return { category: 'image', mime: 'image/' + source.split('.').pop() };
+    
+    // Detección de imagen por HEAD request (sin lista hardcodeada)
+    try {
+      const res = await fetch(source, { method: 'HEAD', mode: 'cors' });
+      const ct = res.headers.get('content-type') || '';
+      if (ct.startsWith('image/')) return { category: 'image', mime: ct };
+    } catch(_) {}
   }
   
   if (source instanceof File || source instanceof Blob) {
@@ -161,50 +172,62 @@ QPlay.prototype._loadImage = function(source) {
   this.container.appendChild(this.activeElement);
 };
 
+// Reproducción (con guard para imagen)
 QPlay.prototype.play = function() {
+  if (this.activeElement.tagName === 'IMG') return Promise.resolve();
   return this.activeElement.play();
 };
 
 QPlay.prototype.pause = function() {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.pause();
 };
 
 QPlay.prototype.stop = function() {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.pause();
   this.activeElement.currentTime = 0;
 };
 
 QPlay.prototype.seek = function(t) {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.currentTime = t;
 };
 
 QPlay.prototype.forward = function(s = 10) {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.currentTime += s;
 };
 
 QPlay.prototype.rewind = function(s = 10) {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.currentTime -= s;
 };
 
 QPlay.prototype.setVolume = function(v) {
   if (v < 0 || v > 1) throw new Error('QPlay: volumen debe estar entre 0 y 1');
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.volume = v;
 };
 
 QPlay.prototype.toggleMute = function() {
+  if (this.activeElement.tagName === 'IMG') return false;
   this.activeElement.muted = !this.activeElement.muted;
   return this.activeElement.muted;
 };
 
 QPlay.prototype.setPlaybackRate = function(r) {
   if (r <= 0) throw new Error('QPlay: velocidad debe ser mayor a 0');
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.playbackRate = r;
 };
 
 QPlay.prototype.linkPitchAndSpeed = function(bool) {
+  if (this.activeElement.tagName === 'IMG') return;
   this.activeElement.preservesPitch = !bool;
 };
 
+// Cola
 QPlay.prototype.loadPlaylist = function(items, start = 0) {
   this.playlist = items.map(item => {
     if (typeof item === 'string') return { url: item };
@@ -281,6 +304,7 @@ QPlay.prototype.setRepeatMode = function(mode) {
   return this._repeatMode;
 };
 
+// Audio y EQ
 QPlay.prototype.setEQ = function(banda, dB) {
   if (!Number.isInteger(banda) || banda < 0 || banda > 4) {
     throw new Error('QPlay: banda debe ser entero entre 0 y 4');
@@ -315,6 +339,7 @@ QPlay.prototype.setAudioOutput = async function(id) {
   }
 };
 
+// Video e imagen
 QPlay.prototype.togglePiP = async function() {
   if (document.pictureInPictureElement) {
     await document.exitPictureInPicture();
@@ -347,6 +372,7 @@ QPlay.prototype.snapshot = async function() {
   });
 };
 
+// Calidad
 QPlay.prototype.getQualities = function() {
   return {
     auto: this._qualityAuto !== false,
@@ -366,6 +392,7 @@ QPlay.prototype.audioOnly = function(on) {
   return on;
 };
 
+// Subtítulos
 QPlay.prototype.addSubtitleTrack = async function(source, opts = {}) {
   const track = document.createElement('track');
   track.kind = 'subtitles';
@@ -400,6 +427,7 @@ QPlay.prototype.setSubtitleTrack = function(i) {
   return i >= -1 && i < tracks.length;
 };
 
+// Grabación
 QPlay.prototype.startRecording = function() {
   if (!this.activeElement.captureStream) {
     throw new Error('QPlay: captureStream no soportado');
@@ -429,6 +457,7 @@ QPlay.prototype.stopRecording = function() {
   });
 };
 
+// Bucle A-B y temporizador
 QPlay.prototype.setABLoop = function(a, b) {
   if (a === null) {
     this._abLoop = null;
@@ -452,6 +481,7 @@ QPlay.prototype.setSleepTimer = function(min) {
   }
   
   this._sleepTimerActive = true;
+  this._sleepTimerMinutes = min;
   this._sleepTimer = setTimeout(() => {
     this.pause();
     this._emit('sleepend', {});
@@ -468,6 +498,7 @@ QPlay.prototype.getSleepTimer = function() {
   };
 };
 
+// Persistencia
 QPlay.prototype.setPersist = function(on) {
   this.options.persist = on;
   return on;
@@ -491,11 +522,13 @@ QPlay.prototype.clearSavedState = function() {
   return true;
 };
 
+// Visualizador
 QPlay.prototype.setVisualizer = function(on) {
   this.options.visualizer = on;
   return on;
 };
 
+// ═════════ INSIGNIA ═════════
 QPlay.prototype._loadWatermark = function() {
   if (!this.options.watermark) return;
   
@@ -522,7 +555,7 @@ QPlay.prototype._updateWatermark = function() {
   if (!this._watermark) return;
   
   const season = this._getWatermarkSeason();
-  const svg = QPlay.watermarkArt(season, this.options.watermarkSize);
+  const svg = QPlay.watermarkArt(season, this.options.watermarkSize, this.options.watermarkArts);
   this._watermark.innerHTML = svg;
   this._watermark.setAttribute('data-season', season);
 };
@@ -534,7 +567,7 @@ QPlay.prototype._getWatermarkSeason = function() {
   const month = now.getMonth() + 1;
   const day = now.getDate();
   
-  const seasons = this.options.watermarkSeasons || QPlay.watermarkSeasons;
+  const seasons = this.options.watermarkSeasons || QPlay.watermarkSeasons || ['quail', 'flag', 'spider', 'santa'];
   
   if (month === 5) return seasons[1] || 'flag';
   if (month === 10 && day >= this.options.halloweenFrom) return seasons[2] || 'spider';
@@ -546,12 +579,10 @@ QPlay.prototype._startWatermarkClock = function() {
   if (QPlay._watermarkClockStarted) return;
   QPlay._watermarkClockStarted = true;
   
-  setInterval(() => {
+  QPlay._watermarkClock = setInterval(() => {
     document.querySelectorAll('.qplay-auto-watermark').forEach(el => {
       const player = el.closest('.qplay');
-      if (player && player.qplay) {
-        player.qplay._updateWatermark();
-      }
+      if (player && player.qplay) player.qplay._updateWatermark();
     });
   }, 20000);
   
@@ -559,9 +590,7 @@ QPlay.prototype._startWatermarkClock = function() {
     if (!document.hidden) {
       document.querySelectorAll('.qplay-auto-watermark').forEach(el => {
         const player = el.closest('.qplay');
-        if (player && player.qplay) {
-          player.qplay._updateWatermark();
-        }
+        if (player && player.qplay) player.qplay._updateWatermark();
       });
     }
   });
@@ -625,17 +654,23 @@ QPlay.watermarkSeasonOf = function(d, from = 25, seasons = null) {
   return s[0] || 'quail';
 };
 
-QPlay.watermarkArt = function(season, size = 18) {
+QPlay.watermarkArt = function(season, size = 18, customArts = null) {
   const s = size;
-  const arts = {
+  const arts = customArts || QPlay._customWatermarkArts || {
     quail: `<svg viewBox="0 0 32 32" width="${s}" height="${s}"><rect width="32" height="32" rx="7" fill="#0c0908"/><path d="M8 20c0-5 4-7 9-6 5 1 8 4 8 7 0 4-4 6-9 6s-8-2-8-7z" fill="#c69a63"/><circle cx="10" cy="13" r="5" fill="#8a6a45"/><path d="M5 14l4-1v3z" fill="#ffb020"/></svg>`,
     flag: `<svg viewBox="0 0 32 32" width="${s}" height="${s}"><rect width="32" height="32" rx="7" fill="#0c0908"/><rect x="4" y="8" width="24" height="5" fill="#D52B1E"/><rect x="4" y="13" width="24" height="5" fill="#fff"/><rect x="4" y="18" width="24" height="5" fill="#2b6cff"/><circle cx="16" cy="15.5" r="2" fill="#FFD23F"/></svg>`,
     spider: `<svg viewBox="0 0 32 32" width="${s}" height="${s}"><rect width="32" height="32" rx="7" fill="#0c0908"/><line x1="16" y1="4" x2="16" y2="16" stroke="#666" stroke-width="1"/><circle cx="16" cy="18" r="4" fill="#333"/><circle cx="14" cy="17" r="1" fill="#fff"/><circle cx="18" cy="17" r="1" fill="#fff"/></svg>`,
     santa: `<svg viewBox="0 0 32 32" width="${s}" height="${s}"><rect width="32" height="32" rx="7" fill="#0c0908"/><path d="M8 20c0-5 4-7 9-6 5 1 8 4 8 7 0 4-4 6-9 6s-8-2-8-7z" fill="#c69a63"/><circle cx="10" cy="13" r="5" fill="#8a6a45"/><path d="M5 14l4-1v3z" fill="#ffb020"/><path d="M6 7c1-5 6-7 10-3l-1 3z" fill="#ff5a5f"/><circle cx="15" cy="5" r="1.5" fill="#fff"/></svg>`
   };
-  return arts[season] || arts.quail;
+  return arts[season] || arts[Object.keys(arts)[0]] || `<svg viewBox="0 0 32 32" width="${s}" height="${s}"><rect width="32" height="32" fill="#0c0908"/></svg>`;
 };
 
+QPlay.registerWatermarkArt = function(season, svg) {
+  QPlay._customWatermarkArts = QPlay._customWatermarkArts || {};
+  QPlay._customWatermarkArts[season] = svg;
+};
+
+// ═════════ VOZ ═════════
 QPlay.prototype._loadVoice = function() {
   this.voice = new QPlayVoice(this);
 };
@@ -651,8 +686,18 @@ function QPlayVoice(player) {
   this.fuzzy = 2;
   this.useLegacy = true;
   
-  this.wakeWords = player.options.wakeWords || [];
-  this.commands = player.options.voiceCommands || [];
+  // FIX Bug 1: valores por defecto mínimos
+  this.wakeWords = player.options.wakeWords || ['remanso'];
+  this.commands = player.options.voiceCommands || [
+    { phrases: ['reproducir', 'play', 'dale'], command: 'play' },
+    { phrases: ['pausa', 'pausar', 'pause', 'stop'], command: 'pause' },
+    { phrases: ['siguiente', 'next', 'salta'], command: 'next' },
+    { phrases: ['anterior', 'previous', 'previa'], command: 'previous' },
+    { phrases: ['silencio', 'mute'], command: 'mute' },
+    { phrases: ['volumen'], command: 'volume' },
+    { phrases: ['velocidad', 'speed'], command: 'speed' },
+    { phrases: ['pantalla completa', 'fullscreen'], command: 'fullscreen' }
+  ];
   
   this._build();
 }
@@ -667,7 +712,7 @@ QPlayVoice.prototype._build = function() {
   this.recognition = new SpeechRecognition();
   this.recognition.continuous = true;
   this.recognition.interimResults = true;
-  this.recognition.lang = this.player.options.voiceLang || this.player.options.uiLang === 'es' ? 'es-ES' : 'en-US';
+  this.recognition.lang = this.player.options.voiceLang || (this.player.options.uiLang === 'es' ? 'es-ES' : 'en-US');
   
   this.recognition.onresult = (e) => {
     const last = e.results[e.results.length - 1];
@@ -741,7 +786,8 @@ QPlayVoice.prototype.isSupported = function() {
 QPlayVoice.prototype.parse = function(raw, wake) {
   let t = this._normalize(raw);
   
-  if (wake) {
+  // FIX Bug 10: validar wake no vacío
+  if (wake && wake.length > 0) {
     const i = t.indexOf(wake);
     if (i >= 0) t = t.slice(i + wake.length).trim();
   } else {
@@ -749,7 +795,11 @@ QPlayVoice.prototype.parse = function(raw, wake) {
     if (w) t = t.slice(t.indexOf(w) + w.length).trim();
   }
   
-  t = t.replace(/^(oye|hey|ok|che|por favor|please)\s+/, '').trim();
+  // FIX Bug 4: prefijos configurables
+  const prefixes = this.player.options.voicePrefixes || ['oye', 'hey', 'ok', 'che', 'por favor', 'please'];
+  const prefixPattern = new RegExp('^(' + prefixes.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s+', 'i');
+  t = t.replace(prefixPattern, '').trim();
+  
   if (!t) {
     this.player._emit('voice:unknown', { transcript: this._normalize(raw) });
     return null;
@@ -839,6 +889,7 @@ QPlayVoice.prototype.dispose = function() {
   }
 };
 
+// ═════════ UI CLÁSICA REDISEÑADA ═════════
 QPlay.prototype._loadUI = function() {
   if (this.options.ui === false || this.options.ui === 'native') return;
   this.enableUI();
@@ -862,10 +913,241 @@ QPlay.prototype.disableUI = function() {
 function QPlayUI(player, opts) {
   this.player = player;
   this.opts = opts;
+  this._build();
+  this._bind();
+  this._updateTime();
 }
 
-QPlayUI.prototype.destroy = function() {};
+QPlayUI.prototype._build = function() {
+  const p = this.player;
+  const accent = p.options.uiAccent || '#00f2fe';
+  
+  this.el = document.createElement('div');
+  this.el.className = 'qplay-ui';
+  this.el.style.cssText = `
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.7) 70%, transparent 100%);
+    padding: 40px 16px 12px;
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    z-index: 5;
+    transition: opacity 0.3s;
+  `;
+  
+  // Barra de progreso
+  this.progressWrap = document.createElement('div');
+  this.progressWrap.style.cssText = `
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+    cursor: pointer;
+    margin-bottom: 10px;
+    position: relative;
+  `;
+  this.progressFill = document.createElement('div');
+  this.progressFill.style.cssText = `
+    height: 100%;
+    background: ${accent};
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s;
+  `;
+  this.progressWrap.appendChild(this.progressFill);
+  this.el.appendChild(this.progressWrap);
+  
+  // Fila de controles
+  const row = document.createElement('div');
+  row.style.cssText = `
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  `;
+  
+  // Controles izquierda
+  const left = document.createElement('div');
+  left.style.cssText = `
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  `;
+  
+  // Botones con SVG
+  const btnStyle = `
+    background: none;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  `;
+  
+  // Anterior
+  this.btnPrev = document.createElement('button');
+  this.btnPrev.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>';
+  this.btnPrev.style.cssText = btnStyle;
+  this.btnPrev.title = 'Anterior';
+  
+  // Play/Pausa (triángulo clásico)
+  this.btnPlay = document.createElement('button');
+  this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  this.btnPlay.style.cssText = btnStyle + 'background: ' + accent + '; color: #000; padding: 8px; border-radius: 50%; margin: 0 4px;';
+  this.btnPlay.title = 'Reproducir';
+  
+  // Siguiente
+  this.btnNext = document.createElement('button');
+  this.btnNext.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>';
+  this.btnNext.style.cssText = btnStyle;
+  this.btnNext.title = 'Siguiente';
+  
+  // Stop
+  this.btnStop = document.createElement('button');
+  this.btnStop.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>';
+  this.btnStop.style.cssText = btnStyle;
+  this.btnStop.title = 'Detener';
+  
+  left.appendChild(this.btnPrev);
+  left.appendChild(this.btnPlay);
+  left.appendChild(this.btnNext);
+  left.appendChild(this.btnStop);
+  
+  // Tiempo
+  this.timeLabel = document.createElement('span');
+  this.timeLabel.style.cssText = 'color: #ccc; font-variant-numeric: tabular-nums; margin-left: 8px; font-size: 12px;';
+  this.timeLabel.textContent = '0:00 / 0:00';
+  left.appendChild(this.timeLabel);
+  
+  // Controles derecha
+  const right = document.createElement('div');
+  right.style.cssText = 'display: flex; align-items: center; gap: 8px;';
+  
+  // Volumen
+  this.btnVol = document.createElement('button');
+  this.btnVol.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>';
+  this.btnVol.style.cssText = btnStyle;
+  this.btnVol.title = 'Volumen';
+  
+  this.volSlider = document.createElement('input');
+  this.volSlider.type = 'range';
+  this.volSlider.min = '0';
+  this.volSlider.max = '100';
+  this.volSlider.value = '100';
+  this.volSlider.style.cssText = `
+    width: 80px;
+    accent-color: ${accent};
+    cursor: pointer;
+  `;
+  
+  // PiP
+  this.btnPip = document.createElement('button');
+  this.btnPip.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></svg>';
+  this.btnPip.style.cssText = btnStyle;
+  this.btnPip.title = 'Picture in Picture';
+  
+  // Fullscreen
+  this.btnFs = document.createElement('button');
+  this.btnFs.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>';
+  this.btnFs.style.cssText = btnStyle;
+  this.btnFs.title = 'Pantalla completa';
+  
+  right.appendChild(this.btnVol);
+  right.appendChild(this.volSlider);
+  right.appendChild(this.btnPip);
+  right.appendChild(this.btnFs);
+  
+  row.appendChild(left);
+  row.appendChild(right);
+  this.el.appendChild(row);
+  
+  p.container.appendChild(this.el);
+};
 
+QPlayUI.prototype._bind = function() {
+  const p = this.player;
+  
+  this.btnPlay.addEventListener('click', () => {
+    if (p.activeElement.paused) {
+      p.play();
+      this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+      this.btnPlay.title = 'Pausar';
+    } else {
+      p.pause();
+      this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+      this.btnPlay.title = 'Reproducir';
+    }
+  });
+  
+  this.btnStop.addEventListener('click', () => {
+    p.stop();
+    this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  });
+  
+  this.btnPrev.addEventListener('click', () => p.previous().catch(() => {}));
+  this.btnNext.addEventListener('click', () => p.next().catch(() => {}));
+  
+  this.btnPip.addEventListener('click', () => p.togglePiP());
+  this.btnFs.addEventListener('click', () => p.toggleFullscreen());
+  
+  this.btnVol.addEventListener('click', () => {
+    p.activeElement.muted = !p.activeElement.muted;
+    this.volSlider.value = p.activeElement.muted ? 0 : p.activeElement.volume * 100;
+  });
+  
+  this.volSlider.addEventListener('input', (e) => {
+    p.activeElement.volume = e.target.value / 100;
+    p.activeElement.muted = false;
+  });
+  
+  this.progressWrap.addEventListener('click', (e) => {
+    if (!p.activeElement.duration) return;
+    const rect = this.progressWrap.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    p.seek(ratio * p.activeElement.duration);
+  });
+  
+  p.on('play', () => {
+    this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+  });
+  
+  p.on('pause', () => {
+    this.btnPlay.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  });
+  
+  p.on('timeupdate', () => this._updateTime());
+};
+
+QPlayUI.prototype._updateTime = function() {
+  const el = this.player.activeElement;
+  if (!el || !el.duration) return;
+  
+  const cur = this._fmt(el.currentTime);
+  const dur = this._fmt(el.duration);
+  this.timeLabel.textContent = `${cur} / ${dur}`;
+  
+  const pct = (el.currentTime / el.duration) * 100;
+  this.progressFill.style.width = pct + '%';
+};
+
+QPlayUI.prototype._fmt = function(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+};
+
+QPlayUI.prototype.destroy = function() {
+  if (this.el) this.el.remove();
+};
+
+// ═════════ EVENTOS ═════════
 QPlay.prototype.on = function(event, fn) {
   if (!this._listeners[event]) this._listeners[event] = [];
   this._listeners[event].push(fn);
@@ -884,15 +1166,34 @@ QPlay.prototype._emit = function(event, data) {
   });
 };
 
+// ═════════ CICLO DE VIDA ═════════
 QPlay.prototype.destroy = function() {
   this.isDestroyed = true;
+  
+  // FIX Bug 8: limpiar listeners del mediaElement
+  if (this._mediaListeners) {
+    this._mediaListeners.forEach(({ event, handler }) => {
+      this.mediaElement.removeEventListener(event, handler);
+    });
+    this._mediaListeners = [];
+  }
+  
   this.stop();
   if (this.ui) this.ui.destroy();
   if (this.voice) this.voice.dispose();
   if (this._watermark) this._watermark.remove();
+  
+  // FIX Bug 9: limpiar intervalo de watermark
+  if (QPlay._watermarkClock) {
+    clearInterval(QPlay._watermarkClock);
+    QPlay._watermarkClock = null;
+    QPlay._watermarkClockStarted = false;
+  }
+  
   this.container.innerHTML = '';
 };
 
+// ═════════ EXPORTAR ═════════
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = QPlay;
 } else {
