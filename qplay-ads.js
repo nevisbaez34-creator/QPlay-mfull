@@ -21,9 +21,8 @@ if (!global.QPlay) {
   return;
 }
 
-// ═════════ Parser VAST integrado ═════════
 class QPlayVAST {
-  static parse(xml) {
+  static parse(xml, mediaPriority = null) {
     const doc = new DOMParser().parseFromString(xml, 'text/xml');
     const parseError = doc.querySelector('parsererror');
     if (parseError) throw new Error('XML inválido: ' + parseError.textContent);
@@ -35,7 +34,7 @@ class QPlayVAST {
     if (!ad) throw new Error('No hay anuncios en el VAST');
 
     const inline = ad.querySelector('InLine');
-    if (inline) return this._parseInline(inline);
+    if (inline) return this._parseInline(inline, mediaPriority);
 
     const wrapper = ad.querySelector('Wrapper');
     if (wrapper) {
@@ -46,7 +45,7 @@ class QPlayVAST {
     throw new Error('No hay InLine ni Wrapper válido en el VAST');
   }
 
-  static _parseInline(inline) {
+  static _parseInline(inline, mediaPriority = null) {
     const title = inline.querySelector('AdTitle')?.textContent || '';
     const description = inline.querySelector('Description')?.textContent || '';
     const advertiser = inline.querySelector('Advertiser')?.textContent || '';
@@ -64,7 +63,7 @@ class QPlayVAST {
     const skipoffset = this.parseDuration(linearEl.querySelector('SkipOffset')?.textContent);
 
     const mediaFiles = [...linearEl.querySelectorAll('MediaFile')];
-    const mediaFile = this.selectBestMedia(mediaFiles);
+    const mediaFile = this.selectBestMedia(mediaFiles, mediaPriority);
     if (!mediaFile) throw new Error('No hay MediaFile compatible');
 
     const mediaUrl = mediaFile.textContent.trim();
@@ -98,9 +97,9 @@ class QPlayVAST {
     return h * 3600 + m * 60 + s;
   }
 
-  static selectBestMedia(mediaFiles) {
-    const priority = ['video/mp4', 'video/webm', 'video/ogg', 'video/x-m4v'];
-    for (const type of priority) {
+  static selectBestMedia(mediaFiles, priority = null) {
+    const mediaPriority = priority || QPlayAds.defaultMediaPriority || [];
+    for (const type of mediaPriority) {
       const found = mediaFiles.find(m => m.getAttribute('type') === type);
       if (found) return found;
     }
@@ -108,7 +107,6 @@ class QPlayVAST {
   }
 }
 
-// ═════════ Plugin de anuncios ═════════
 class QPlayAds {
   constructor(player) {
     this.player = player;
@@ -119,7 +117,8 @@ class QPlayAds {
       skipAfter: 5,
       timeout: 10000,
       fallback: 'continue',
-      companionSlot: null
+      companionSlot: null,
+      mediaPriority: null
     };
     this._originalSrc = null;
     this._originalTime = 0;
@@ -144,7 +143,7 @@ class QPlayAds {
       let currentXml = xml;
       while (attempts < 3) {
         try {
-          ad = QPlayVAST.parse(currentXml);
+          ad = QPlayVAST.parse(currentXml, this.config.mediaPriority);
           break;
         } catch (err) {
           if (err.message.startsWith('WRAPPER_REDIRECT:')) {
@@ -306,7 +305,8 @@ class QPlayAds {
   }
 }
 
-// Enganchar al prototipo de QPlay
+QPlayAds.defaultMediaPriority = null;
+
 Object.defineProperty(QPlay.prototype, 'ads', {
   configurable: true,
   get() {
