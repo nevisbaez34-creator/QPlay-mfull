@@ -1,11 +1,9 @@
-QPlay.js 8.6.0
-Reproductor multimedia universal con detección dinámica de formatos, voz «Remanso», insignia estacional y plugin de anuncios VAST.
+QPlay.js 9.0.1
+Reproductor multimedia universal con detección dinámica de formatos, voz «Remanso», insignia estacional y plugin de anuncios VAST. UI clásica rediseñada.
 
 Calidad paraguaya - Hecho en Paraguay para todo el mundo.
 
 DOS UNIVERSOS, UNA LIBRERÍA
-
-QPlay sirve tanto para uso personal como profesional:
 
 MUNDO LIBRE
 Reproducí tus propios archivos sin anuncios, sin DRM, sin cuentas.
@@ -23,21 +21,21 @@ INSTALACIÓN
 CDN (jsDelivr)
 
 Mundo libre (solo núcleo):
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay.mfull.js"></script>
 
 Mundo comercial (núcleo + anuncios):
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay.mfull.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay-ads.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay-ads.js"></script>
 
-Siempre la última 8.x:
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8/qplay.mfull.js"></script>
+Siempre la última 9.x:
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9/qplay.mfull.js"></script>
 
 npm
 
-npm install qplayjs@8.6.0
+npm install qplayjs@9.0.1
 
-const QPlay = require('qplayjs');   // CommonJS
-import QPlay from 'qplayjs';        // ESM via bundler
+const QPlay = require('qplayjs');
+import QPlay from 'qplayjs';
 
 Requiere entorno con DOM (navegador). No apto para SSR ni Node puro.
 
@@ -47,7 +45,7 @@ INICIO RÁPIDO
 Mundo libre
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay.mfull.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'musica.opus' });
 </script>
@@ -55,18 +53,30 @@ Mundo libre
 Mundo comercial (con anuncios)
 
 <div id="player" style="width:640px;height:360px"></div>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay.mfull.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qplayjs@8.6.0/qplay-ads.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay.mfull.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qplayjs@9.0.1/qplay-ads.js"></script>
 <script>
   const player = new QPlay('#player', { src: 'video.mp4' });
-  
-  // Cargar anuncio pre-roll
   await player.ads.request('https://adserver.com/vast.xml');
-  
-  // Eventos
-  player.on('ads:start', ({ type }) => console.log('Anuncio:', type));
-  player.on('ads:end', ({ type, duration }) => console.log('Terminó'));
 </script>
+
+
+NOVEDADES 9.0.1
+
+- UI clásica rediseñada: controles tradicionales (play triángulo, pausa barras, stop cuadrado, anterior, siguiente)
+- Icono de play: triángulo clásico (ya no carpeta)
+- Año actualizado a 2027
+- Bugs críticos resueltos:
+  * Voz funciona sin configuración (5 comandos mínimos por defecto)
+  * rAF de anuncios se cancela correctamente (sin leak de CPU)
+  * _resumeContent valida src antes de cargar
+  * play/pause/seek/etc. no crashean en imágenes
+  * destroy() limpia listeners del mediaElement
+  * setInterval de watermark se limpia al destruir
+  * parse() con wake vacío ya no corta mal
+- Detección de imagen por HEAD request (sin lista hardcodeada de extensiones)
+- Wake words, comandos, prefijos y temporadas configurables
+- watermarkArt() acepta artes personalizados via registerWatermarkArt()
 
 
 API COMPLETA
@@ -77,7 +87,7 @@ Carga y detección:
 - load(source, forcedMime?) — Promise<Element>
 - detectKind(source, forcedMime?) — Promise<{category, mime}>
 - QPlay.canPlay(mime) — 'probably' | 'maybe' | ''
-- QPlay.version — '8.6.0'
+- QPlay.version — '9.0.1'
 
 Reproducción:
 - play() / pause() / stop()
@@ -119,22 +129,23 @@ Persistencia:
 - getSavedPosition(source) / clearSavedState()
 
 Visualizador:
-- setVisualizer(on) — Espectro con AnalyserNode
+- setVisualizer(on)
 
 Insignia estacional:
 - refreshWatermark() / setWatermark(on)
 - setWatermarkSeason(s) — 'auto'|'quail'|'flag'|'spider'|'santa'
 - setWatermarkSize(px) / setWatermarkDate(d)
 - setHalloweenFrom(day)
-- QPlay.watermarkArt(season, size) — SVG suelto
-- QPlay.watermarkSeasonOf(d, from) — Temporada de fecha
+- QPlay.watermarkArt(season, size, customArts?) — SVG suelto
+- QPlay.watermarkSeasonOf(d, from, seasons?) — Temporada de fecha
+- QPlay.registerWatermarkArt(season, svg) — Registrar arte custom
 - QPlay.watermarkSeasons — Lista de temporadas (configurable)
 
 Voz «Remanso»:
 - player.voice.start() / stop() / toggle()
 - player.voice.once(ms) — Una frase, N segundos
-- player.voice.parse(text) — Sin microfono
-- player.voice.setLanguage(lang) — 6 idiomas
+- player.voice.parse(text, wake?) — Sin microfono
+- player.voice.setLanguage(lang)
 - player.voice.clarity(level) — 'off'|'normal'|'max'
 - player.voice.setWakeWord(word) / addWakeWord(word)
 - player.voice.addCommand(phrase, command)
@@ -156,118 +167,103 @@ API:
 
 Configuración:
 player.ads.configure({
-  skipAfter: 5,           // segundos antes de poder saltar
-  timeout: 10000,         // ms para cargar el anuncio
-  fallback: 'continue',   // 'continue' | 'pause' | 'error'
-  companionSlot: '#ad',   // selector CSS para companion ads
-  mediaPriority: [...]    // prioridades de formato (opcional)
+  skipAfter: 5,
+  timeout: 10000,
+  fallback: 'continue',
+  companionSlot: '#ad',
+  mediaPriority: ['video/mp4', 'video/webm']
 });
 
 Eventos:
-- ads:start — { type: 'pre-roll'|'post-roll' }
-- ads:end — { type, duration }
-- ads:skip — { type, watched }
-- ads:error — { type, code, message }
-- ads:impression — { type, trackingUrls }
-- ads:click — { type, clickThroughUrl }
-- ads:quartile — { type, quartile: 25|50|75|100 }
+- ads:start / ads:end / ads:skip / ads:error
+- ads:impression / ads:click / ads:quartile
+
+
+UI CLÁSICA
+
+La UI integrada de la 9.0.1 es clásica y minimalista:
+
+- Barra de progreso clicable arriba
+- Fila de controles: [Anterior] [Play/Pausa] [Siguiente] [Stop] [Tiempo] [Volumen] [Slider] [PiP] [Fullscreen]
+- Play: triángulo clásico (▶)
+- Pausa: dos barras verticales (⏸)
+- Stop: cuadrado (⏹)
+- Anterior/Siguiente: flechas con barra
+- Fondo degradado negro transparente
+- Acento configurable con uiAccent
+
+La UI se activa automáticamente si no hay controles propios en la página.
+Para desactivarla: ui: false o controls: false.
 
 
 INSIGNIA ESTACIONAL
 
 Una codorniz SVG de 18 px que cambia sola según la fecha:
 
-- 1–31 mayo → Bandera paraguaya (independencia)
-- 25–31 octubre → Araña (Halloween)
-- 1–31 diciembre → Codorniz con gorrito (Navidad)
+- 1–31 mayo → Bandera paraguaya
+- 25–31 octubre → Araña
+- 1–31 diciembre → Codorniz con gorrito
 - Resto del año → Codorniz
 
-Cambia sola cada 20 segundos, sin recargar. Un solo reloj para todas las instancias.
-
 Probar sin esperar:
-player.setWatermarkDate('2026-05-01');  // Bandera
-player.setWatermarkDate('2026-10-31');  // Araña
-player.setWatermarkDate('2026-12-01');  // Gorrito
-player.setWatermarkDate(null);          // Fecha real
+player.setWatermarkDate('2027-05-01');
+player.setWatermarkDate('2027-10-31');
+player.setWatermarkDate('2027-12-01');
+player.setWatermarkDate(null);
 
 
 CONTROL POR VOZ «REMANSO»
 
-Palabra de activación: «Remanso» (tres sílabas, reconocimiento estable).
+Palabra de activación por defecto: «Remanso» (configurable).
 
-Comandos (español/inglés):
+Comandos mínimos incluidos:
 - reproducir / play
 - pausa / pause
 - siguiente / next
 - anterior / previous
-- volumen 50 / volume 50
-- velocidad 1.5 / speed 1.5
 - silencio / mute
+- volumen N
+- velocidad N
 - pantalla completa / fullscreen
-- grabar / record
-- aleatorio / shuffle
-- repetir / repeat
 
 Tres niveles de claridad:
-- off — Sin ducking, 3 alternativas
-- normal — Ducking 15%, 5 alternativas (default)
-- max — Pausa audio mientras hablas, más fiable
+- off — Sin ducking
+- normal — Ducking 15% (default)
+- max — Pausa audio mientras hablas
 
 
-CHANGELOG 8.6.0
+CHANGELOG 9.0.1
 
-Bugs resueltos en qplay.mfull.js
+Bugs críticos resueltos:
+1. Voz no funcionaba sin configuración → 5 comandos mínimos por defecto
+2. rAF de anuncios sin cancelación → leak de CPU → ahora se cancelan en _cleanup()
+3. _resumeContent con src inválido → validación de string no vacío
+4. play()/pause()/seek() crasheaban en imágenes → guard de tagName === 'IMG'
+5. destroy() no limpiaba listeners del mediaElement → ahora los registra y limpia
+6. setInterval de watermark nunca se limpiaba → ahora se guarda ID y se limpia en destroy()
+7. parse() con wake vacío cortaba mal → validación de length > 0
 
-1. Voice.parse() cortaba mal si la wake word no estaba en el texto
-   - Ahora verifica indexOf() >= 0 antes de cortar
-
-2. Voice.once() no limpiaba el timeout si se llamaba dos veces
-   - Ahora usa clearTimeout(this._onceT) antes de crear nuevo timeout
-
-3. Voice.start() no verificaba si ya estaba escuchando
-   - Ahora retorna true si ya está activo
-
-4. Voice.dispose() no limpiaba handlers del recognition
-   - Ahora nullifica onresult, onerror, onend, onstart
-
-5. Voice.onend() podía crear múltiples timeouts
-   - Ahora verifica isListening y _fatal antes de reiniciar
-
-Bugs resueltos en qplay-ads.js
-
-1. Parser VAST no soportaba <Creatives> (plural) de Google IMA
-   - Ahora busca tanto <Creative> como <Creatives Creative>
-
-2. Parser VAST no seguía redirecciones de <Wrapper>
-   - Ahora sigue hasta 3 niveles de VASTAdTagURI
-
-3. Tracking events no se disparaban correctamente
-   - Ahora soporta tracking suelto y dentro de <TrackingEvents>
-
-4. Timeout de fetch VAST no se limpiaba en error
-   - Ahora usa clearTimeout() en bloque finally
-
-Mejoras
-
-- Eliminadas todas las listas hardcodeadas
-- Wake words configurables via opciones
-- Comandos de voz configurables via opciones
-- Temporadas de insignia configurables
-- Prioridad de medios en VAST configurable
+Mejoras:
+- UI clásica rediseñada con controles tradicionales
+- Icono de play: triángulo clásico (▶) en vez de carpeta
+- Detección de imagen por HEAD request (sin lista de extensiones)
+- Wake words, comandos, prefijos y temporadas configurables
+- QPlay.registerWatermarkArt() para artes personalizados
+- Año actualizado a 2027
 
 
-MIGRACIÓN DESDE 8.5.x
+MIGRACIÓN DESDE 8.6.0
 
-1. Eliminar qplay-vast.js — Ya no existe, el parser está integrado en qplay-ads.js
-2. Cambiar CDN — De @8.5.1 a @8.6.0
-3. Voice.parse() — Si usabas wake word que no estaba en el texto, ahora funciona correctamente
-4. Anuncios — player.ads.request() ahora sigue redirecciones de Wrapper VAST
-5. Configuración — Las listas de wake words, comandos y temporadas ahora son configurables
+1. Cambiar CDN de @8.6.0 a @9.0.1
+2. La UI es distinta: controles clásicos en vez de skin moderna
+3. Si usabas wakeWords o voiceCommands vacíos, ahora tienen valores por defecto
+4. QPlay.watermarkArt() acepta tercer parámetro (customArts)
+5. QPlay.registerWatermarkArt() es nuevo
 
 
 LICENCIA
 
-MIT © 2026 Quail Software
+MIT © 2027 Quail Software
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -276,7 +272,7 @@ in the Software without restriction...
 
 CRÉDITOS
 
-QPlay.js — © 2026 Quail Software · Licencia MIT
+QPlay.js — © 2027 Quail Software · Licencia MIT
 Calidad paraguaya — Hecho en Paraguay para todo el mundo
 
 Demo: https://rmi-qplay.pages.dev
